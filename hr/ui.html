@@ -750,6 +750,7 @@ const FLOW={
   {id:'close',t:'Close the file',w:'Experience certificate if requested. Then set the staff member Inactive in Managish HR (button below).',docs:[]}
  ]}
 };
+const NEED={"on.docs": ["Passport copy (valid at least 6 months)", "Passport-size photo, white background", "Current visa page or cancellation paper (if already in the UAE)", "Emirates ID copy (if they have one)", "Phone number (WhatsApp) and home-country address", "Emergency contact name and number", "Certificates if the job needs them (attested for skilled jobs)"], "on.offer": ["Full name exactly as in the passport", "Job title", "Basic salary and allowances", "Working hours, days off, probation (max 6 months)", "Start date", "Signature of the staff member and of the company"], "on.permit": ["Signed offer letter", "Passport copy", "Photo, white background", "Company trade license and establishment card (company file)", "Fees (paid in Tasheel / typing centre)"], "on.contract": ["Contract printed from MOHRE after the work permit approval", "Signature of the staff member", "Passport copy"], "on.entry": ["Work permit approval", "Passport copy and photo", "Company establishment card", "Inside the UAE: current visa or entry stamp for the change of status", "Fees"], "on.medical": ["Original passport", "Entry permit or visa copy", "Photo", "Fees (paid at the medical centre)"], "on.insurance": ["Passport copy", "Entry permit or visa copy", "Emirates ID (if any)", "Photo", "Date of birth and salary (for the policy)"], "on.visa": ["Original passport", "Medical fitness result", "Health insurance", "Emirates ID application and biometrics appointment", "Photo"], "on.health": ["Emirates ID or visa copy", "Passport copy", "Photo", "Medical test for the health card at a municipality-approved centre", "Food hygiene training certificate"], "on.pay": ["Bank account / IBAN or WPS card (if paid by bank)", "Basic salary, join date, WhatsApp number in Managish HR", "Reminder: the staff member subscribes to ILOE unemployment insurance"], "on.rules": ["Printed company internal regulations", "Signature and date of the staff member"], "on.tablet": ["The staff member in person (face registration)", "Schedule and days off"], "on.intro": ["Uniform size", "Locker / key", "Station and trainer for the first days", "Probation end date"], "off.letter": ["Resignation letter signed and dated by the staff member, or termination letter with the reason", "Last working day", "Notice period from the contract"], "off.settle": ["Join date and last working day", "Basic salary", "Unused leave days", "Advances not yet repaid (automatic)", "Any other amount due or to deduct"], "off.property": ["Uniform", "Keys / locker", "Company equipment or documents"], "off.tablet": ["Last schedule", "Set inactive on the attendance tablet"], "off.permit": ["Work permit cancellation request (Tasheel / typing centre)", "Signature of the staff member on the cancellation", "Passport copy"], "off.visa": ["Work permit cancellation done", "Passport copy / original if asked", "Emirates ID card", "Fees"], "off.insurance": ["Visa cancellation copy", "Insurance card returned"], "off.pay": ["Final settlement PDF signed by the staff member", "Payment proof (cash receipt or bank transfer)"], "off.close": ["Experience certificate if requested", "Copies of all cancellation papers in Documents"]};
 function caseProgress(c){const st=FLOW[c.type].steps;const n=st.filter(x=>c.steps?.[x.id]?.done).length;return {n,total:st.length,pct:Math.round(n*100/st.length)};}
 function vOnb(){
   const list=D.case.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||b.start.localeCompare(a.start));
@@ -802,6 +803,8 @@ function openCase(id){
       <input type="checkbox" data-step="${x.id}" ${d.done?'checked':''} style="width:24px;height:24px;margin-top:2px" aria-label="Done">
       <div style="min-width:0"><div class="t">${i+1}. ${esc(x.t)} ${d.done?`<span class="chip ok">Done ${fmtD(d.date)}</span>`:''}</div>
       <div class="s" style="margin-top:4px">${esc(x.w)}</div>
+      ${(NEED[c.type+'.'+x.id]||[]).length?`<div class="small" style="margin-top:6px"><b>What you need:</b><ul style="margin:4px 0 0;padding-left:18px">${NEED[c.type+'.'+x.id].map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}
+      ${c.type==='on'&&x.id==='offer'?`<button class="btn sm" data-offer="1" style="margin-top:6px">📝 Create offer letter</button>${c.offer?' <span class="chip ok">Offer letter ready</span>':''}${c.offer&&c.offer.sig?' <span class="chip ok">✍ Signed</span>':''}`:''}
       ${x.docs.length?`<div class="row-btns" style="margin-top:6px">${x.docs.map(t=>`<span class="small">${esc(t)}</span> ${docState2(t)}`).join(' ')}</div>`:''}
       <input class="btn sm" data-note="${x.id}" value="${esc(d.note||'')}" placeholder="Note (optional)" style="font-weight:500;width:100%;margin-top:6px;text-align:left"></div></div>`;}).join('')}</div>
     ${c.type==='off'?`<div class="block"><h3>Final settlement calculator</h3>
@@ -824,11 +827,41 @@ function openCase(id){
     const pr=caseProgress(c);c.closed=pr.n===pr.total;};
   document.querySelectorAll('[data-step]').forEach(b=>b.onchange=async()=>{const sh=document.querySelector('#ov .sheet'),y=sh?sh.scrollTop:0;collect();await save('case',c);openCase(c.id);const s2=document.querySelector('#ov .sheet');if(s2)s2.scrollTop=y;});
   $('#cSave').onclick=async()=>{collect();await save('case',c);toast('Saved');render();openCase(c.id);};
+  const ob=document.querySelector('[data-offer]');if(ob)ob.onclick=async()=>{collect();await save('case',c);openOffer(c.id);};
   $('#cDocs').onclick=async()=>{collect();await save('case',c);openFile(c.sid);};
   const kc=$('#kCalc');if(kc)kc.onclick=async()=>{collect();if(c.sig){delete c.sig;}await save('case',c);openCase(c.id);};
   const kv=$('#kView');if(kv)kv.onclick=async()=>{collect();await save('case',c);openSettle(c.id);};
   const ci=$('#cInact');if(ci)ci.onclick=async()=>{if(!ci.dataset.sure){ci.dataset.sure=1;ci.textContent='Tap again to confirm';return;}collect();const st=staffBy(c.sid);if(st){st.active=false;await save('staff',st);}await save('case',c);toast('Staff set inactive');render();openCase(c.id);};
   const del=$('#cDel');del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again to delete';return;}await remove('case',c.id);closeSheet();render();};
+}
+function offerHTML(c){const s=staffBy(c.sid)||{name:'?'};const o=c.offer||{};const row=(l,v)=>v?`<tr><td style="width:38%"><b>${l}</b></td><td>${esc(v)}</td></tr>`:'';
+  return `<div class="slip">${slipHead('Offer letter · '+fmtDL(o.date||today()))}
+   <p style="margin:12px 0 6px">Dear <b>${esc(s.name)}</b>,</p>
+   <p style="margin:0 0 8px">We are pleased to offer you the position of <b>${esc(o.position||s.position||'')}</b> at ${esc(S().company)}, under the following terms:</p>
+   <table>${row('Position',o.position||s.position)}${row('Work location',o.location)}${row('Start date',o.start?fmtDL(o.start):'')}
+    ${row('Basic salary',o.basic?money(o.basic)+' AED per month':'')}${row('Allowances',o.allow)}${row('Working hours',o.hours)}${row('Weekly day off',o.dayoff)}
+    ${row('Probation period',o.probation)}${row('Annual leave',o.leave)}${row('Other',o.other)}</table>
+   <p style="margin:10px 0 0">This offer is subject to obtaining the work permit and residence visa, a fit medical result and the documents requested. The official MOHRE offer letter and contract will follow these terms.</p>
+   <table style="margin-top:16px"><tr><td style="width:50%;border-top:1px solid #e3e6df;color:#5d6760">For ${esc(S().company)}<br><br>Signature: __________________</td><td style="border-top:1px solid #e3e6df"></td></tr></table>
+   ${sigBlock(s,o.sig,'I accept this offer under the terms above.')}
+   <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())}.</p></div>`;}
+function openOffer(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};const o=c.offer||{position:s.position||'',location:s.site||'Aljada',start:c.date,basic:s.basic||'',allow:'',hours:'9 hours per day including 1 hour break',dayoff:'1 day per week',probation:'6 months',leave:'30 days per year after one year of service',other:'',date:today()};
+  const f=(id,l,v,t)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" ${t?`type="${t}"`:''} value="${esc(v)}"></div>`;
+  sheet('Offer letter · '+s.name,`<div class="grid2">${f('o-pos','Position',o.position)}${f('o-loc','Work location',o.location)}${f('o-start','Start date',o.start,'date')}${f('o-basic','Basic salary (AED)',o.basic,'number')}${f('o-allow','Allowances (e.g. Food 300 AED, Transport 200 AED)',o.allow)}${f('o-hours','Working hours',o.hours)}${f('o-off','Weekly day off',o.dayoff)}${f('o-prob','Probation period',o.probation)}${f('o-leave','Annual leave',o.leave)}${f('o-oth','Other (accommodation, meals…)',o.other)}</div>
+    <div class="small muted">Internal offer letter. The official MOHRE offer letter is printed by your PRO / typing centre with the same terms.</div>`,
+    `<button class="btn" id="ofBack">Back</button><button class="btn primary" id="ofGo">Create</button>`);
+  $('#ofBack').onclick=()=>openCase(c.id);
+  $('#ofGo').onclick=async()=>{const v=i=>$('#'+i).value.trim();const n={...o,position:v('o-pos'),location:v('o-loc'),start:v('o-start'),basic:+v('o-basic')||0,allow:v('o-allow'),hours:v('o-hours'),dayoff:v('o-off'),probation:v('o-prob'),leave:v('o-leave'),other:v('o-oth'),date:o.date||today()};
+    if(o.sig&&JSON.stringify({...o,sig:0})!==JSON.stringify({...n,sig:0}))delete n.sig;c.offer=n;await save('case',c);showOffer(c.id);};
+}
+function showOffer(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};
+  sheet('Offer letter',offerHTML(c),`<button class="btn" id="ovBack">Back</button><button class="btn" id="ovEdit">Edit</button>${c.offer.sig?'':'<button class="btn" id="ovSign">✍ Staff signs</button>'}<button class="btn" id="ovDrive">Save to Drive</button><button class="btn wa" id="ovShare">Send PDF</button>`,esc(s.name));
+  $('#ovBack').onclick=()=>openCase(c.id);$('#ovEdit').onclick=()=>openOffer(c.id);
+  wireSharePdf('ovShare',()=>offerHTML(c),`Offer letter - ${s.name}.pdf`,`Offer letter – ${s.name}`);
+  const sg=$('#ovSign');if(sg)sg.onclick=()=>openSign(s.name+' · Offer letter','<div class="small">I accept this offer under the terms shown.</div>',async img=>{c.offer.sig={img,at:new Date().toISOString()};await save('case',c);toast('Signed ✓');showOffer(c.id);});
+  $('#ovDrive').onclick=async()=>{const b=$('#ovDrive');b.disabled=true;b.textContent='Creating…';
+    try{const url=await api('hrMakePdf',pdfDoc(offerHTML(c)),s.name+' - Offer letter',(c.date||today()).slice(0,7));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 function openSettle(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};
   sheet('Final settlement',settleHTML(c),`<button class="btn" id="sBack2">Back</button>${c.sig?'':'<button class="btn" id="sSign2">✍ Staff signs</button>'}<button class="btn" id="sDrive2">Save to Drive</button><button class="btn wa" id="sShare2">Send PDF</button>`,esc(s.name));
