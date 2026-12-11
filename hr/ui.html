@@ -298,8 +298,8 @@ function calc(p){
   const rows=attFor(p.sid).filter(r=>r.date>=p.from&&r.date<=p.to);
   const weeks={};let worked=0,daysWorked=new Set();
   const stf=staffBy(p.sid)||{};const pbd=st.breakDept||'kitchen';const dep=r=>((r.dept||stf.dept||'')+'').toLowerCase();const isPaid=r=>pbd==='both'||(pbd==='kitchen'&&/kitchen|boh|back/.test(dep(r)))||(pbd==='foh'&&/foh|front/.test(dep(r)));
-  let paidBrk=0;const noBrk=[];if(pbd!=='none')for(const r of rows){if(!isPaid(r)||r.brk==null||r.brk==='')continue;const worked=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(worked<=0)continue;
-    const miss=Math.max(0,(+st.breakMin||0)-(+r.brk||0));if(miss>0){const adj=Math.min(miss/60,worked);r.paidBrk=-adj;paidBrk+=adj;noBrk.push({date:r.date,min:Math.round(adj*60)});}}
+  let paidBrk=0;const noBrk=[];const own=stf.brkMin!==''&&stf.brkMin!=null;if(pbd!=='none'||own)for(const r of rows){if((!own&&!isPaid(r))||r.brk==null||r.brk==='')continue;const worked=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(worked<=0)continue;
+    const miss=Math.max(0,(own?+stf.brkMin:(+st.breakMin||0))-(+r.brk||0));if(miss>0){const adj=Math.min(miss/60,worked);r.paidBrk=-adj;paidBrk+=adj;noBrk.push({date:r.date,min:Math.round(adj*60)});}}
   paidBrk=r2(paidBrk);
   const dayH={};
   const work=(p.work||[]).filter(x=>x.date>=p.from&&x.date<=p.to);
@@ -936,6 +936,7 @@ function openStaff(id){
       <div class="field"><label for="f-dept">Department</label><select id="f-dept">${opt(DEPTS,s.dept)}</select></div>
       <div class="field"><label for="f-site">Site</label><select id="f-site">${opt(SITES,s.site)}</select></div>
       <div class="field"><label for="f-basic">Basic salary (AED)</label><input id="f-basic" type="number" step="0.01" value="${s.basic}"></div>
+      <div class="field"><label for="f-brk">Unpaid break per day (minutes) – leave empty to use Settings</label><input id="f-brk" type="number" value="${s.brkMin??''}" placeholder="${S().breakMin}"></div>
       <div class="field"><label for="f-join">Join date</label><input id="f-join" type="date" value="${esc(s.joinDate)}"></div>
       <div class="field"><label for="f-pay">Payment</label><select id="f-pay">${opt(['Cash','Bank (WPS)'],s.payMethod)}</select></div>
       <div class="field"><label for="f-phone">WhatsApp (with country code, e.g. 971501234567)</label><input id="f-phone" inputmode="tel" value="${esc(s.phone)}"></div>
@@ -949,7 +950,7 @@ function openStaff(id){
     <div class="small muted">A salary change applies to payrolls not yet approved. Payrolls already done do not change.</div>`,
     `${o?'<button class="btn danger" id="fDel">Delete</button>':''}<button class="btn primary" id="fSave">Save</button>`);
   $('#fSave').onclick=async()=>{
-    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,joinDate:v('f-join'),payMethod:v('f-pay'),phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
+    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,brkMin:v('f-brk')===''?'':+v('f-brk'),joinDate:v('f-join'),payMethod:v('f-pay'),phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
     if(!n.name)return toast('Enter a name');
     n.history=n.history||[];
     if(o){[['basic','Basic salary'],['allow','Allowances'],['position','Position'],['site','Site']].forEach(([k,l])=>{if(String(o[k]??'')!==String(n[k]??''))n.history.push({date:today(),field:l,old:o[k]??'',new:n[k]});});}
