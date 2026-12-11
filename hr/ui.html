@@ -303,7 +303,7 @@ function calc(p){
   const extraH=p.extraOverride!==''&&p.extraOverride!=null?+p.extraOverride:extraAuto;
   const rate=+st.extraRate||0;const extraPay=r2(extraH*rate);
   const absDed=p.abs.filter(a=>a.deduct);const absAmt=r2(absDed.length*dayRate);
-  const lates=rows.filter(r=>+r.late>0).map(r=>({date:r.date,min:+r.late}));
+  const lates=rows.filter(r=>+r.late>0).map(r=>({date:r.date,min:+r.late}));const earlies=rows.filter(r=>+r.early>0).map(r=>({date:r.date,min:+r.early}));
   const lateSets=(+st.lateEvery>0)?Math.floor(lates.length/+st.lateEvery):0;
   const lateAmt=p.lateApply&&+st.lateAmount>0?r2(lateSets*+st.lateAmount):0;
   const dedSum=r2(p.deds.reduce((a,d)=>a+(+d.amount||0),0));
@@ -315,7 +315,7 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -487,6 +487,7 @@ function slipHTML(sid){
   return `<div class="slip">
    ${slipHead('Payslip · '+esc(monthLabel(p.month)))}
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${s.attId?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
+   ${attSummary(p,c)}
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
     ${c.extraH?`<tr><td>Extra hours (${c.extraH} h)${(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
@@ -499,6 +500,15 @@ function slipHTML(sid){
    ${p.note?`<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>`:''}
    ${p.status==='final'?sigBlock(s,p.sig,'I confirm I received my salary for '+monthLabel(p.month)+'.'):''}
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;
+}
+function attSummary(p,c){
+  const ab=p.abs||[],la=c.lates||[],ea=c.earlies||[];
+  if(!ab.length&&!la.length&&!ea.length)return '';
+  const row=(t,v)=>`<tr><td style="width:32%"><b>${t}</b></td><td>${v}</td></tr>`;
+  return `<table><tr><th colspan="2">Attendance this month</th></tr>
+    ${ab.length?row(`Absences (${ab.length})`,ab.map(a=>fmtD(a.date)+(a.note?' – '+esc(a.note):'')+(a.deduct?'':' (not deducted)')).join(', ')):''}
+    ${la.length?row(`Late arrivals (${la.length})`,la.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}
+    ${ea.length?row(`Left early (${ea.length})`,ea.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}</table>`;
 }
 function slipText(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
