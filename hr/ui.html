@@ -287,7 +287,7 @@ function getPay(sid){
   if(!p){const s=staffBy(sid);const {from,to}=monthRange(MONTH);
     p={id:payId(MONTH,sid),month:MONTH,from,to,sid,basic:+s.basic||0,allow:+s.allow||0,extraOverride:'',abs:[],lateApply:true,deds:[],adds:[],status:'draft',note:'',isNew:true};}
   if(p.status!=='final'){ // merge absences from the tablet
-    for(const r of attFor(sid))if(r.status==='Absent'&&!p.abs.some(a=>a.date===r.date))p.abs.push({date:r.date,deduct:true,src:'auto',note:''});
+    p.work=p.work||[];for(const r of attFor(sid))if(r.status==='Absent'&&!p.abs.some(a=>a.date===r.date)&&!(p.absIgnored||[]).includes(r.date)&&!p.work.some(w=>w.date===r.date))p.abs.push({date:r.date,deduct:true,src:'auto',note:''});
     p.abs.sort((a,b)=>a.date.localeCompare(b.date));
   }
   return p;
@@ -297,7 +297,10 @@ function calc(p){
   const dayRate=basic/(+st.divisor||30);
   const rows=attFor(p.sid).filter(r=>r.date>=p.from&&r.date<=p.to);
   const weeks={};let worked=0,daysWorked=new Set();
-  for(const r of rows){const h=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(h>0){worked+=h;daysWorked.add(r.date);}const w=mondayOf(r.date);(weeks[w]=weeks[w]||{start:w,hours:0}).hours+=h;}
+  const work=(p.work||[]).filter(x=>x.date>=p.from&&x.date<=p.to);
+  for(const r of [...rows,...work.map(x=>({date:x.date,reg:+x.h||0}))]){const h=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(h>0){worked+=h;daysWorked.add(r.date);}const w=mondayOf(r.date);(weeks[w]=weeks[w]||{start:w,hours:0}).hours+=h;}
+  const workH=r2(work.reduce((a,x)=>a+(+x.h||0),0));
+  const tabDays=rows.map(r=>({date:r.date,h:r2((+r.reg||0)+(+r.oth||0)+(+r.doff||0))})).filter(x=>x.h>0);
   const wk=Object.values(weeks).sort((a,b)=>a.start.localeCompare(b.start)).map(w=>({...w,hours:r2(w.hours),extra:r2(Math.max(0,w.hours-(+st.weeklyHours||48)))}));
   const extraAuto=r2(wk.reduce((a,w)=>a+w.extra,0));
   const extraH=p.extraOverride!==''&&p.extraOverride!=null?+p.extraOverride:extraAuto;
@@ -315,7 +318,7 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -402,6 +405,18 @@ function openPay(sid){
       ${c.wk.length?`<div class="tablewrap"><table><thead><tr><th>Week</th><th>Hours</th><th>Extra (> ${S().weeklyHours} h)</th></tr></thead><tbody>${c.wk.map(w=>`<tr><td>${fmtD(w.start)} – ${fmtD(addDays(w.start,6))}</td><td>${w.hours}</td><td>${w.extra?`<b>${w.extra}</b>`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="small muted">No attendance hours for this period.</div>'}
       <div class="grid2"><div class="field"><label for="fExtra">Extra hours (auto: ${c.extraAuto} h)</label><input id="fExtra" type="number" step="0.25" placeholder="${c.extraAuto}" value="${p.extraOverride}" ${dis}></div>
       <div class="kv" style="align-self:end"><span>${c.extraH} h × ${money(c.rate)} AED</span><b class="num">${money(c.extraPay)} AED</b></div></div></div>
+    <div class="block"><div class="sec-h"><h3>Hours worked outside the tablet (Dubai…)</h3><span class="chip ${c.work.length?'on':''}">${c.work.length} day(s) · ${c.workH} h</span></div>
+      ${c.work.length&&c.tabDays.length?`<div class="small"><b>Aljada (attendance tablet):</b> ${c.tabDays.length} day(s), ${r2(c.tabDays.reduce((a,x)=>a+x.h,0))} h · ${c.tabDays.map(x=>fmtD(x.date)).join(', ')}</div>`:''}
+      <div class="small muted">Days worked where there is no attendance tablet. They are added to the hours, the 48 h/week extra hours and the days worked. An absence on the same day is removed automatically.</div>
+      ${c.work.map((w,i)=>`<div class="line"><div style="min-width:0"><b>${fmtDL(w.date)}</b> <span class="small muted">${esc(w.site||'')} · ${w.h} h${w.note?' · '+esc(w.note):''}</span></div><span></span>${!ro?`<button class="btn ghost sm" data-wkx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')}
+      ${!ro?`<div class="grid2">
+        <div class="field"><label for="wkFrom">From</label><input id="wkFrom" type="date" value="${p.from}" min="${p.from}" max="${p.to}"></div>
+        <div class="field"><label for="wkTo">To (same day for one day)</label><input id="wkTo" type="date" value="${p.from}" min="${p.from}" max="${p.to}"></div>
+        <div class="field"><label for="wkH">Hours per day</label><input id="wkH" type="number" step="0.25" value="9"></div>
+        <div class="field"><label for="wkSite">Place</label><input id="wkSite" value="Cloud Kitchen Dubai"></div>
+        <div class="field"><label for="wkSkip">Skip day off</label><select id="wkSkip"><option value="">No day off</option>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></div>
+        <div class="field"><label for="wkNote">Note</label><input id="wkNote" placeholder="optional"></div></div>
+        <button class="btn sm" id="wkAdd">+ Add worked days</button>`:''}</div>
     <div class="block"><div class="sec-h"><h3>Absences</h3><span class="chip ${c.absDed.length?'bad':''}">${c.absDed.length} day(s) deducted</span></div>
       ${p.abs.map((a,i)=>`<div class="line"><div><b>${fmtDL(a.date)}</b> <span class="small muted">${a.src==='auto'?'from attendance':'added by hand'}${a.note?' · '+esc(a.note):''}</span></div><label class="small"><input type="checkbox" data-absd="${i}" ${a.deduct?'checked':''} ${dis}> deduct</label>${!ro?`<button class="btn ghost sm" data-absx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No absences.</div>'}
       ${!ro?`<div class="row-btns"><input type="date" id="absDate" class="btn sm" style="font-weight:500" value="${p.from}" min="${p.from}" max="${p.to}"><input id="absNote" class="btn sm" style="font-weight:500;flex:1;min-width:140px" placeholder="Note (e.g. sick, permission)"><button class="btn sm" id="absAdd">+ Add an absence</button></div>`:''}
@@ -445,10 +460,16 @@ function openPay(sid){
   const wire=c=>{
     const sb=$('.sheet-b');
     const mark=(ids,key)=>ids.forEach(id=>{const el=$('#'+id);if(el){el.addEventListener('input',()=>pend.add(key));el.addEventListener('change',()=>pend.add(key));}});
-    pend.clear();mark(['absDate','absNote'],'an absence (tap + Add an absence)');mark(['dType','dLvl','dAmt','dDate','dNote'],'a deduction (tap + Add deduction)');mark(['aLabel','aAmt'],'an addition (tap + Add)');
+    pend.clear();mark(['absDate','absNote'],'an absence (tap + Add an absence)');mark(['dType','dLvl','dAmt','dDate','dNote'],'a deduction (tap + Add deduction)');mark(['aLabel','aAmt'],'an addition (tap + Add)');mark(['wkTo','wkNote'],'worked days (tap + Add worked days)');
     sb.querySelectorAll('input:not([type=checkbox]),textarea').forEach(i=>{if(['fBasic','fExtra'].includes(i.id))i.onchange=()=>{keep();draw();};});
     sb.querySelectorAll('[data-absd]').forEach(cb=>cb.onchange=()=>{keep();p.abs[+cb.dataset.absd].deduct=cb.checked;draw();});
-    sb.querySelectorAll('[data-absx]').forEach(b=>b.onclick=()=>{keep();p.abs.splice(+b.dataset.absx,1);draw();});
+    sb.querySelectorAll('[data-absx]').forEach(b=>b.onclick=()=>{keep();const a=p.abs.splice(+b.dataset.absx,1)[0];if(a&&a.src==='auto'){p.absIgnored=[...(p.absIgnored||[]),a.date];}draw();});
+    sb.querySelectorAll('[data-wkx]').forEach(b=>b.onclick=()=>{keep();p.work.splice(+b.dataset.wkx,1);draw();});
+    const wa=$('#wkAdd');if(wa)wa.onclick=()=>{keep();const f=$('#wkFrom').value,t=$('#wkTo').value||f,h=+$('#wkH').value,site=$('#wkSite').value.trim(),note=$('#wkNote').value.trim(),skip=$('#wkSkip').value;
+      if(!f||!(h>0))return toast('Enter the dates and hours');if(t<f)return toast('"To" must be after "From"');p.work=p.work||[];let n=0;
+      for(let d=f;d<=t;d=addDays(d,1)){if(skip!==''&&new Date(d+'T12:00').getDay()===+skip)continue;if(p.work.some(w=>w.date===d))continue;p.work.push({date:d,h:r2(h),site,note});n++;
+        const ai=p.abs.findIndex(a=>a.date===d);if(ai>=0){if(p.abs[ai].src==='auto')p.absIgnored=[...(p.absIgnored||[]),d];p.abs.splice(ai,1);}}
+      p.work.sort((a,b)=>a.date.localeCompare(b.date));toast(n+' day(s) added');draw();};
     sb.querySelectorAll('[data-dedx]').forEach(b=>b.onclick=()=>{keep();p.deds.splice(+b.dataset.dedx,1);draw();});
     sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];draw();$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
@@ -487,7 +508,7 @@ function slipHTML(sid){
   const ded=[...p.abs.filter(a=>a.deduct).map(a=>[fmtDL(a.date),'Absence'+(a.note?' – '+a.note:''),c.dayRate]),...(c.lateAmt?[['','Repeated lateness ('+c.lates.length+' late arrivals: '+c.lates.map(l=>fmtD(l.date)).join(', ')+')',c.lateAmt]]:[]),...(c.adv||[]).map(l=>['',l.label,l.amount]),...p.deds.map(d=>[fmtDL(d.date),d.name+(d.note?' – '+d.note:''),d.amount])];
   return `<div class="slip">
    ${slipHead('Payslip · '+esc(monthLabel(p.month)))}
-   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${s.attId?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
+   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${c.worked>0?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
    ${attSummary(p,c)}
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
@@ -504,11 +525,14 @@ function slipHTML(sid){
 }
 function attSummary(p,c){
   const ab=p.abs||[],la=c.lates||[],ea=c.earlies||[],ld=(c.lateDeds||[]).filter(l=>!la.some(x=>x.date===l.date));
-  if(!ab.length&&!la.length&&!ea.length&&!ld.length)return '';
+  const wk=c.work||[],td=c.tabDays||[];
+  if(!ab.length&&!la.length&&!ea.length&&!ld.length&&!wk.length&&!td.length)return '';
   const row=(t,v)=>`<tr><td style="width:32%"><b>${t}</b></td><td>${v}</td></tr>`;
   return `<table><tr><th colspan="2">Attendance this month</th></tr>
     ${ab.length?row(`Absences (${ab.length})`,ab.map(a=>fmtD(a.date)+(a.note?' – '+esc(a.note):'')+(a.deduct?'':' (not deducted)')).join(', ')):''}
     ${la.length||ld.length?row(`Late arrivals (${la.length+ld.length})`,[...la.map(l=>fmtD(l.date)+' ('+l.min+' min)'),...ld.map(l=>fmtD(l.date))].join(', ')):''}
+    ${td.length&&wk.length?row(`Worked at Aljada (${td.length} day(s), ${r2(td.reduce((a,x)=>a+x.h,0))} h)`,td.map(x=>fmtD(x.date)).join(', ')):''}
+    ${wk.length?(()=>{const by={};wk.forEach(w=>{const k=w.site||'Other site';(by[k]=by[k]||[]).push(w);});return Object.entries(by).map(([k,l])=>row(`Worked at ${esc(k)} (${l.length} day(s), ${r2(l.reduce((a,x)=>a+(+x.h||0),0))} h)`,l.map(w=>fmtD(w.date)).join(', '))).join('');})():''}
     ${ea.length?row(`Left early (${ea.length})`,ea.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}</table>`;
 }
 function slipText(sid){
