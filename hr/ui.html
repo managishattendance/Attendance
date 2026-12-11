@@ -441,9 +441,13 @@ function openPay(sid){
     wire(c);
   };
   const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;const na=+v('fAllow')||0;if(na!==+p.allow&&p.allowSig)delete p.allowSig;p.allow=na;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;};
+  const pend=new Set();
+  const pendingOk=()=>{if(!pend.size)return true;toast('You filled '+[...pend].join(' and ')+' but did not add it yet.');return false;};
   const persist=async st=>{keep();p.status=st;delete p.isNew;p.updated=new Date().toISOString();if(st==='approved')p.approvedAt=p.updated;await save('pay',p);};
   const wire=c=>{
     const sb=$('.sheet-b');
+    const mark=(ids,key)=>ids.forEach(id=>{const el=$('#'+id);if(el){el.addEventListener('input',()=>pend.add(key));el.addEventListener('change',()=>pend.add(key));}});
+    pend.clear();mark(['absDate','absNote'],'an absence (tap + Add an absence)');mark(['dType','dLvl','dAmt','dDate','dNote'],'a deduction (tap + Add deduction)');mark(['aLabel','aAmt'],'an addition (tap + Add)');
     sb.querySelectorAll('input:not([type=checkbox]),textarea').forEach(i=>{if(['fBasic','fAllow','fExtra'].includes(i.id))i.onchange=()=>{keep();draw();};});
     sb.querySelectorAll('[data-absd]').forEach(cb=>cb.onchange=()=>{keep();p.abs[+cb.dataset.absd].deduct=cb.checked;draw();});
     sb.querySelectorAll('[data-absx]').forEach(b=>b.onclick=()=>{keep();p.abs.splice(+b.dataset.absx,1);draw();});
@@ -467,8 +471,8 @@ function openPay(sid){
     const aa=$('#absAdd');if(aa)aa.onclick=()=>{keep();const d=$('#absDate').value;if(!d)return;if(p.abs.some(a=>a.date===d))return toast('Already in the list');p.abs.push({date:d,deduct:true,src:'manual',note:$('#absNote').value.trim()});p.abs.sort((a,b)=>a.date.localeCompare(b.date));draw();};
     const ad=$('#aAdd');if(ad)ad.onclick=()=>{keep();const l=$('#aLabel').value.trim(),a=+$('#aAmt').value;if(!l||!(a>0))return toast('Enter a label and amount');p.adds.push({id:uid(),label:l,amount:r2(a)});draw();};
     const on=(id,f)=>{const b=$('#'+id);if(b)b.onclick=f;};
-    on('bSave',async()=>{await persist('draft');toast('Saved');vPay();draw();});
-    on('bAppr',async()=>{await persist('approved');toast('Approved');closeSheet();vPay();openPay(sid);});
+    on('bSave',async()=>{if(!pendingOk())return;await persist('draft');toast('Saved');vPay();draw();});
+    on('bAppr',async()=>{if(!pendingOk())return;await persist('approved');toast('Approved');closeSheet();vPay();openPay(sid);});
     on('bEdit',async()=>{p.status='draft';await save('pay',p);closeSheet();vPay();openPay(sid);});
     on('bFinal',async()=>{await finalize(p);vPay();openSlip(sid);});
     on('bReopen',async()=>{const b=$('#bReopen');if(!b.dataset.sure){b.dataset.sure=1;b.textContent=p.sig?'Tap again (signature will be removed)':'Tap again to reopen';return;}p.status='draft';delete p.sig;await save('pay',p);closeSheet();vPay();openPay(sid);});
