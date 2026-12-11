@@ -303,7 +303,7 @@ function calc(p){
   const extraH=p.extraOverride!==''&&p.extraOverride!=null?+p.extraOverride:extraAuto;
   const rate=+st.extraRate||0;const extraPay=r2(extraH*rate);
   const absDed=p.abs.filter(a=>a.deduct);const absAmt=r2(absDed.length*dayRate);
-  const lates=rows.filter(r=>+r.late>0).map(r=>({date:r.date,min:+r.late}));const earlies=rows.filter(r=>+r.early>0).map(r=>({date:r.date,min:+r.early}));
+  const lates=rows.filter(r=>+r.late>0).map(r=>({date:r.date,min:+r.late}));const earlies=rows.filter(r=>+r.early>0).map(r=>({date:r.date,min:+r.early}));const lateDeds=p.deds.filter(d=>/^reg[12][AB]$/.test(d.typeId||'')||/late/i.test(d.name||'')).map(d=>({date:d.date,name:d.name}));
   const lateSets=(+st.lateEvery>0)?Math.floor(lates.length/+st.lateEvery):0;
   const lateAmt=p.lateApply&&+st.lateAmount>0?r2(lateSets*+st.lateAmount):0;
   const dedSum=r2(p.deds.reduce((a,d)=>a+(+d.amount||0),0));
@@ -315,7 +315,7 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -406,8 +406,10 @@ function openPay(sid){
       ${p.abs.map((a,i)=>`<div class="line"><div><b>${fmtDL(a.date)}</b> <span class="small muted">${a.src==='auto'?'from attendance':'added by hand'}${a.note?' · '+esc(a.note):''}</span></div><label class="small"><input type="checkbox" data-absd="${i}" ${a.deduct?'checked':''} ${dis}> deduct</label>${!ro?`<button class="btn ghost sm" data-absx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No absences.</div>'}
       ${!ro?`<div class="row-btns"><input type="date" id="absDate" class="btn sm" style="font-weight:500" value="${p.from}" min="${p.from}" max="${p.to}"><input id="absNote" class="btn sm" style="font-weight:500;flex:1;min-width:140px" placeholder="Note (e.g. sick, permission)"><button class="btn sm" id="absAdd">+ Add an absence</button></div>`:''}
       <div class="kv total"><span>Absence deduction</span><span class="num">− ${money(c.absAmt)} AED</span></div></div>
-    <div class="block"><div class="sec-h"><h3>Late arrivals</h3><span class="chip ${c.lates.length?'warn':''}">${c.lates.length} late</span></div>
-      ${c.lates.length?`<div class="small">${c.lates.map(l=>`${fmtD(l.date)} (${l.min} min)`).join(' · ')}</div>`:'<div class="small muted">No late arrivals.</div>'}
+    <div class="block"><div class="sec-h"><h3>Late arrivals</h3><span class="chip ${c.lates.length+c.lateDeds.length?'warn':''}">${c.lates.length+c.lateDeds.length} late</span></div>
+      ${c.lateDeds.length?`<div class="small"><b>Recorded in deductions:</b> ${c.lateDeds.map(l=>fmtD(l.date)).join(' · ')}</div>`:''}
+      ${!s.attId?'<div class="small muted">Not linked to the attendance tablet: late arrivals come only from the deductions you add.</div>':''}
+      ${c.lates.length?`<div class="small">${c.lates.map(l=>`${fmtD(l.date)} (${l.min} min)`).join(' · ')}</div>`:(c.lateDeds.length?'':'<div class="small muted">No late arrivals.</div>')}
       ${+S().lateAmount>0?`<label class="small"><input type="checkbox" id="lateApply" ${p.lateApply?'checked':''} ${dis}> Apply the rule: ${S().lateEvery} lates = ${money(S().lateAmount)} AED (${c.lateSets} times)</label><div class="kv total"><span>Lateness deduction</span><span class="num">− ${money(c.lateAmt)} AED</span></div>`:'<div class="small muted">Lateness rule not set (Settings).</div>'}</div>
     ${c.adv.length?`<div class="block"><div class="sec-h"><h3>Advances</h3><span class="num">− ${money(c.advAmt)} AED</span></div>${c.adv.map(l=>`<div class="line"><div style="min-width:0"><b>${esc(l.label)}</b></div><span class="num">− ${money(l.amount)}</span><span></span></div>`).join('')}<div class="small muted">Advances are added in Staff → the person → Advances.</div></div>`:''}
     <div class="block"><div class="sec-h"><h3>Deductions</h3><span class="num">− ${money(c.dedSum)} AED</span></div>
@@ -501,12 +503,12 @@ function slipHTML(sid){
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;
 }
 function attSummary(p,c){
-  const ab=p.abs||[],la=c.lates||[],ea=c.earlies||[];
-  if(!ab.length&&!la.length&&!ea.length)return '';
+  const ab=p.abs||[],la=c.lates||[],ea=c.earlies||[],ld=(c.lateDeds||[]).filter(l=>!la.some(x=>x.date===l.date));
+  if(!ab.length&&!la.length&&!ea.length&&!ld.length)return '';
   const row=(t,v)=>`<tr><td style="width:32%"><b>${t}</b></td><td>${v}</td></tr>`;
   return `<table><tr><th colspan="2">Attendance this month</th></tr>
     ${ab.length?row(`Absences (${ab.length})`,ab.map(a=>fmtD(a.date)+(a.note?' – '+esc(a.note):'')+(a.deduct?'':' (not deducted)')).join(', ')):''}
-    ${la.length?row(`Late arrivals (${la.length})`,la.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}
+    ${la.length||ld.length?row(`Late arrivals (${la.length+ld.length})`,[...la.map(l=>fmtD(l.date)+' ('+l.min+' min)'),...ld.map(l=>fmtD(l.date))].join(', ')):''}
     ${ea.length?row(`Left early (${ea.length})`,ea.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}</table>`;
 }
 function slipText(sid){
