@@ -308,7 +308,7 @@ function calc(p){
   const lateAmt=p.lateApply&&+st.lateAmount>0?r2(lateSets*+st.lateAmount):0;
   const dedSum=r2(p.deds.reduce((a,d)=>a+(+d.amount||0),0));
   const addSum=r2(p.adds.reduce((a,d)=>a+(+d.amount||0),0));
-  const gross=r2(basic+allow+extraPay+addSum);
+  const gross=r2(basic+extraPay+addSum); /* allowance is paid separately with its own voucher */
   const adv=advLinesFor(p.sid,p.month);const advAmt=r2(adv.reduce((a,l)=>a+l.amount,0));
   const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt);
   const net=r2(gross-dedTotal);
@@ -359,21 +359,21 @@ async function vPay(){
   const list=D.staff.filter(s=>s.active!==false||D.pay.some(p=>p.id===payId(MONTH,s.id))).sort((a,b)=>(a.site||'').localeCompare(b.site||'')||a.name.localeCompare(b.name));
   const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
   const nAppr=items.filter(x=>x.p.status==='approved').length;
-  const tot=items.reduce((a,x)=>a+x.c.net,0);
+  const tot=items.reduce((a,x)=>a+x.c.net,0);const totAl=items.reduce((a,x)=>a+(+x.p.allow||0),0);
   const loadEl=$('#main .loading');if(loadEl)loadEl.remove();
   $('#main').insertAdjacentHTML('beforeend',`
     <div class="stats">
-      <div class="stat"><span class="eyebrow">Total net</span><b>${money(tot)}</b><span class="small muted">AED</span></div>
+      <div class="stat"><span class="eyebrow">Total net salaries</span><b>${money(tot)}</b><span class="small muted">AED${totAl?` · allowances ${money(totAl)} AED (separate)`:''}</span></div>
       <div class="stat"><span class="eyebrow">Drafts</span><b>${items.filter(x=>x.p.status==='draft').length}</b></div>
       <div class="stat"><span class="eyebrow">Approved</span><b>${nAppr}</b></div>
       <div class="stat"><span class="eyebrow">Paid</span><b>${items.filter(x=>x.p.status==='final').length}</b></div>
     </div>
     <div class="row-btns"><button class="btn primary" id="pAll" ${nAppr?'':'disabled'}>Run payroll for approved (${nAppr})</button><button class="btn" id="pExport">Export to Google Sheet</button></div>
-    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span><span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
+    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}${+p.allow>0?` · allowance ${money(p.allow)}${p.allowSig?' ✍':''}`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span><span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
   $('#main').querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>openPay(b.dataset.sid));
   $('#pAll').onclick=async()=>{const ap=items.filter(x=>x.p.status==='approved');for(const x of ap)await finalize(x.p);toast(ap.length+' payroll(s) done');vPay();};
   $('#pExport').onclick=async()=>{
-    const rows=[['Name','Position','Site','Basic','Allowances','Hours worked','Extra hours','Extra pay','Additions','Absences (days)','Absence deduction','Lateness deduction','Advances','Other deductions','Gross','Total deductions','Net','Status']];
+    const rows=[['Name','Position','Site','Basic','Allowance (paid separately)','Hours worked','Extra hours','Extra pay','Additions','Absences (days)','Absence deduction','Lateness deduction','Advances','Other deductions','Gross','Total deductions','Net','Status']];
     items.forEach(({s,p,c})=>rows.push([s.name,s.position||'',s.site||'',c.basic,c.allow,c.worked,c.extraH,c.extraPay,c.addSum,c.absDed.length,c.absAmt,c.lateAmt,c.advAmt,c.dedSum,c.gross,c.dedTotal,c.net,STATUS[p.status][0]]));
     try{const url=await api('hrExport',MONTH,JSON.stringify(rows));showLink('Export ready','The payroll table is in your Google Sheet.',url,'Open the Google Sheet');}catch(e){toast('Export failed: '+(e.message||e));}
   };
@@ -396,8 +396,12 @@ function openPay(sid){
     ${!s.attId?`<div class="notice">${esc(s.name)} is not in the attendance system. Enter extra hours, absences and deductions here by hand.</div>`:''}
     <div class="block"><h3>Salary</h3><div class="grid2">
       <div class="field"><label for="fBasic">Basic salary (AED)</label><input id="fBasic" type="number" step="0.01" value="${p.basic}" ${dis}></div>
-      <div class="field"><label for="fAllow">Allowances (AED)</label><input id="fAllow" type="number" step="0.01" value="${p.allow}" ${dis}></div></div>
+      </div>
       <div class="small muted">Value of one day: ${money(c.dayRate)} AED (salary ÷ ${S().divisor})</div></div>
+    <div class="block"><div class="sec-h"><h3>Allowance (paid separately)</h3>${p.allowSig?'<span class="chip ok">✍ Signed</span>':''}</div>
+      <div class="grid2"><div class="field"><label for="fAllow">Allowance for this month (AED)</label><input id="fAllow" type="number" step="0.01" value="${p.allow}" ${dis}></div>
+      <div class="field" style="align-self:end"><button class="btn" id="bAllowV" ${+p.allow>0?'':'disabled'}>Allowance voucher</button></div></div>
+      <div class="small muted">Not included in the salary or the payslip. It has its own voucher to sign and send.</div></div>
     <div class="block"><div class="sec-h"><h3>Hours and extra hours</h3><span class="chip on">${c.worked} h · ${c.daysWorked} days</span></div>
       ${c.wk.length?`<div class="tablewrap"><table><thead><tr><th>Week</th><th>Hours</th><th>Extra (> ${S().weeklyHours} h)</th></tr></thead><tbody>${c.wk.map(w=>`<tr><td>${fmtD(w.start)} – ${fmtD(addDays(w.start,6))}</td><td>${w.hours}</td><td>${w.extra?`<b>${w.extra}</b>`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="small muted">No attendance hours for this period.</div>'}
       <div class="grid2"><div class="field"><label for="fExtra">Extra hours (auto: ${c.extraAuto} h)</label><input id="fExtra" type="number" step="0.25" placeholder="${c.extraAuto}" value="${p.extraOverride}" ${dis}></div>
@@ -425,7 +429,6 @@ function openPay(sid){
     <div class="block"><h3>Note for the staff</h3><div class="field"><textarea id="fNote" ${dis} placeholder="Message shown on the payslip">${esc(p.note)}</textarea></div></div>
     <div class="block">
       <div class="kv"><span>Basic salary</span><span class="num">${money(c.basic)}</span></div>
-      <div class="kv"><span>Allowances</span><span class="num">${money(c.allow)}</span></div>
       <div class="kv"><span>Extra hours (${c.extraH} h)</span><span class="num">${money(c.extraPay)}</span></div>
       <div class="kv"><span>Additions</span><span class="num">${money(c.addSum)}</span></div>
       <div class="kv total"><span>Gross</span><span class="num">${money(c.gross)}</span></div>
@@ -437,7 +440,7 @@ function openPay(sid){
     sheet(s.name,body,foot,`${esc(s.position||'')} · ${esc(s.site||'')} · ${esc(monthLabel(MONTH))} · <span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`);
     wire(c);
   };
-  const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;p.allow=+v('fAllow')||0;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;};
+  const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;const na=+v('fAllow')||0;if(na!==+p.allow&&p.allowSig)delete p.allowSig;p.allow=na;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;};
   const persist=async st=>{keep();p.status=st;delete p.isNew;p.updated=new Date().toISOString();if(st==='approved')p.approvedAt=p.updated;await save('pay',p);};
   const wire=c=>{
     const sb=$('.sheet-b');
@@ -470,6 +473,7 @@ function openPay(sid){
     on('bFinal',async()=>{await finalize(p);vPay();openSlip(sid);});
     on('bReopen',async()=>{const b=$('#bReopen');if(!b.dataset.sure){b.dataset.sure=1;b.textContent=p.sig?'Tap again (signature will be removed)':'Tap again to reopen';return;}p.status='draft';delete p.sig;await save('pay',p);closeSheet();vPay();openPay(sid);});
     on('bSlip',()=>openSlip(sid));
+    on('bAllowV',async()=>{keep();delete p.isNew;await save('pay',p);openAllow(p);});
   };
   draw();
 }
@@ -485,7 +489,6 @@ function slipHTML(sid){
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${s.attId?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
-    ${c.allow?`<tr><td>Allowances</td><td class="r">${money(c.allow)}</td></tr>`:''}
     ${c.extraH?`<tr><td>Extra hours (${c.extraH} h)${(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
     ${p.adds.map(a=>`<tr><td>${esc(a.label)}</td><td class="r">${money(a.amount)}</td></tr>`).join('')}
     <tr><td><b>Gross</b></td><td class="r"><b>${money(c.gross)}</b></td></tr></table>
@@ -500,7 +503,6 @@ function slipHTML(sid){
 function slipText(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
   const L=[`*${S().company} – Payslip ${monthLabel(p.month)}*`,`Name: ${s.name}`,`Position: ${s.position||''}`,'',`Basic salary: ${money(c.basic)} AED`];
-  if(c.allow)L.push(`Allowances: ${money(c.allow)} AED`);
   if(c.extraH)L.push(`Extra hours (${c.extraH} h): ${money(c.extraPay)} AED`);
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
@@ -564,6 +566,24 @@ function wireSharePdf(btnId,makeHtml,name,title){
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e&&e.name==='AbortError')return;}
     try{const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('PDF downloaded – share it from the Files app');}
     catch(e){toast('Sharing is not available here – use Save to Drive');}};
+}
+
+/* ================= ALLOWANCE VOUCHER ================= */
+function allowHTML(p){const s=staffBy(p.sid)||{name:'?'};const label=s.allowName||'Allowance';
+  return `<div class="slip">${slipHead('Allowance voucher · '+esc(monthLabel(p.month)))}
+   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')}${s.site?' · '+esc(s.site):''}</td></tr>
+   <tr><td><b>Month</b></td><td>${esc(monthLabel(p.month))}</td></tr><tr><td><b>Type</b></td><td>${esc(label)}</td></tr>
+   <tr><td style="font-size:16px"><b>Amount</b></td><td class="r" style="font-size:18px"><b>${money(p.allow)} AED</b></td></tr></table>
+   ${sigBlock(s,p.allowSig,'I confirm I received my '+label.toLowerCase()+' of '+money(p.allow)+' AED for '+monthLabel(p.month)+'.')}
+   <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;}
+function openAllow(p){const s=staffBy(p.sid)||{name:'?'};
+  sheet('Allowance voucher',allowHTML(p),`<button class="btn" id="avBack">Back</button>${p.allowSig?'':'<button class="btn" id="avSign">✍ Staff signs</button>'}<button class="btn" id="avPdf">Save to Drive</button><button class="btn wa" id="avShare">Send PDF</button>`,esc(s.name)+' · '+esc(monthLabel(p.month)));
+  $('#avBack').onclick=()=>openPay(p.sid);
+  wireSharePdf('avShare',()=>allowHTML(p),`Allowance ${monthLabel(p.month)} - ${s.name}.pdf`,`Allowance ${monthLabel(p.month)} – ${s.name}`);
+  const sg=$('#avSign');if(sg)sg.onclick=()=>openSign(s.name+' · Allowance '+monthLabel(p.month),`<div class="kv total"><span>Allowance received</span><b class="num">${money(p.allow)} AED</b></div>`,async img=>{p.allowSig={img,at:new Date().toISOString()};await save('pay',p);toast('Signed ✓');openAllow(p);});
+  $('#avPdf').onclick=async()=>{const b=$('#avPdf');b.disabled=true;b.textContent='Creating…';
+    try{const url=await api('hrMakePdf',pdfDoc(allowHTML(p)),s.name+' - Allowance '+p.month,p.month);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 
 /* ================= SIGNATURE + ADVANCES ================= */
@@ -663,7 +683,8 @@ function openStaff(id){
       <div class="field"><label for="f-dept">Department</label><select id="f-dept">${opt(DEPTS,s.dept)}</select></div>
       <div class="field"><label for="f-site">Site</label><select id="f-site">${opt(SITES,s.site)}</select></div>
       <div class="field"><label for="f-basic">Basic salary (AED)</label><input id="f-basic" type="number" step="0.01" value="${s.basic}"></div>
-      <div class="field"><label for="f-allow">Allowances (AED)</label><input id="f-allow" type="number" step="0.01" value="${s.allow}"></div>
+      <div class="field"><label for="f-allow">Allowance (AED) – paid separately</label><input id="f-allow" type="number" step="0.01" value="${s.allow}"></div>
+      <div class="field"><label for="f-alname">Allowance name (optional)</label><input id="f-alname" value="${esc(s.allowName||'')}" placeholder="e.g. Transport allowance"></div>
       <div class="field"><label for="f-join">Join date</label><input id="f-join" type="date" value="${esc(s.joinDate)}"></div>
       <div class="field"><label for="f-pay">Payment</label><select id="f-pay">${opt(['Cash','Bank (WPS)'],s.payMethod)}</select></div>
       <div class="field"><label for="f-phone">WhatsApp (with country code, e.g. 971501234567)</label><input id="f-phone" inputmode="tel" value="${esc(s.phone)}"></div>
@@ -676,7 +697,7 @@ function openStaff(id){
     <div class="small muted">A salary change applies to payrolls not yet approved. Payrolls already done do not change.</div>`,
     `${o?'<button class="btn danger" id="fDel">Delete</button>':''}<button class="btn primary" id="fSave">Save</button>`);
   $('#fSave').onclick=async()=>{
-    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,allow:+v('f-allow')||0,joinDate:v('f-join'),payMethod:v('f-pay'),phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
+    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,allow:+v('f-allow')||0,allowName:v('f-alname').trim(),joinDate:v('f-join'),payMethod:v('f-pay'),phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
     if(!n.name)return toast('Enter a name');
     n.history=n.history||[];
     if(o){[['basic','Basic salary'],['allow','Allowances'],['position','Position'],['site','Site']].forEach(([k,l])=>{if(String(o[k]??'')!==String(n[k]??''))n.history.push({date:today(),field:l,old:o[k]??'',new:n[k]});});}
