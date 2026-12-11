@@ -511,14 +511,59 @@ function slipText(sid){
 function openSlip(sid){
   const s=staffBy(sid);const p=getPay(sid);
   const phone=String(s.phone||'').replace(/\D/g,'');
-  sheet('Payslip',slipHTML(sid),`${p.status==='final'&&!p.sig?'<button class="btn" id="sSign">✍ Staff signs</button>':''}<button class="btn" id="sCopy">Copy text</button><button class="btn" id="sPdf">Create PDF</button>${phone?`<a class="btn wa" target="_blank" rel="noopener" href="${waLink(phone,slipText(sid))}">Send to ${esc(s.name.split(' ')[0])} (WhatsApp)</a>`:`<span class="small muted">Add the staff WhatsApp number to send it</span>`}`,esc(s.name)+' · '+esc(monthLabel(p.month)));
+  sheet('Payslip',slipHTML(sid),`${p.status==='final'&&!p.sig?'<button class="btn" id="sSign">✍ Staff signs</button>':''}<button class="btn" id="sPdf">Save to Drive</button><button class="btn wa" id="sShare">Send PDF</button>`,esc(s.name)+' · '+esc(monthLabel(p.month)));
   const sg=$('#sSign');if(sg)sg.onclick=()=>openSign(s.name+' · Salary '+monthLabel(p.month),`<div class="kv total"><span>Net salary</span><b class="num">${money(slipData(p).net)} AED</b></div>`,async img=>{p.sig={img,at:new Date().toISOString()};await save('pay',p);toast('Signed ✓');vPay();openSlip(sid);});
-  $('#sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(slipText(sid));toast('Text copied');}catch(e){toast('Copy failed');}};
+  wireSharePdf('sShare',()=>slipHTML(sid),`Payslip ${monthLabel(p.month)} - ${s.name}.pdf`,`Payslip ${monthLabel(p.month)} – ${s.name}`);
   $('#sPdf').onclick=async()=>{const b=$('#sPdf');b.disabled=true;b.textContent='Creating…';
     try{const html=pdfDoc(slipHTML(sid));
       const url=await api('hrMakePdf',html,s.name+' - Payslip '+p.month,p.month);p.pdfUrl=url;await save('pay',p);
       b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
-    catch(e){b.disabled=false;b.textContent='Create PDF';toast('PDF failed: '+(e.message||e));}};
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
+}
+
+/* ================= PDF made in the page (no outside library) ================= */
+function canvasPdf(c,name){
+  const bin=atob(c.toDataURL('image/jpeg',0.9).split(',')[1]);const img=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+  const enc=x=>new TextEncoder().encode(x);const parts=[];let off=0;const xr=[];
+  const push=u=>{parts.push(u);off+=u.length;};const obj=(n,f)=>{xr[n]=off;push(enc(n+' 0 obj\n'));f();push(enc('\nendobj\n'));};
+  push(enc('%PDF-1.4\n'));
+  obj(1,()=>push(enc('<</Type/Catalog/Pages 2 0 R>>')));
+  obj(2,()=>push(enc('<</Type/Pages/Kids[3 0 R]/Count 1>>')));
+  obj(3,()=>push(enc('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>')));
+  obj(4,()=>{push(enc(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>\nstream\n`));push(img);push(enc('\nendstream'));});
+  const cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';obj(5,()=>push(enc(`<</Length ${cs.length}>>\nstream\n${cs}\nendstream`)));
+  const xo=off;let x='xref\n0 6\n0000000000 65535 f \n';for(let n=1;n<=5;n++)x+=String(xr[n]).padStart(10,'0')+' 00000 n \n';
+  push(enc(x+`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xo}\n%%EOF\n`));
+  return new File(parts,name,{type:'application/pdf'});
+}
+async function domPdf(html,name){
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;width:640px;color-scheme:light';box.innerHTML=html;document.body.appendChild(box);
+  try{
+    const el=box.firstElementChild;await Promise.all([...el.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
+    const R=el.getBoundingClientRect();const PW=1240,PH=1754,M=80;let S=(PW-2*M)/R.width;S=Math.min(S,(PH-2*M)/R.height);
+    const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);
+    const X=v=>M+(v-R.left)*S,Y=v=>M+(v-R.top)*S;
+    el.querySelectorAll('*').forEach(n=>{const cs=getComputedStyle(n),r=n.getBoundingClientRect();
+      const bw=parseFloat(cs.borderTopWidth);if(bw>0&&cs.borderTopStyle!=='none'&&n!==el){g.fillStyle=cs.borderTopColor;g.fillRect(X(r.left),Y(r.top),r.width*S,Math.max(1,bw*S));}
+      if(n.tagName==='IMG'){try{g.drawImage(n,X(r.left),Y(r.top),r.width*S,r.height*S);}catch(e){}}});
+    const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;
+    while((t=tw.nextNode())){const raw=t.textContent.replace(/\s+/g,' '),txt=raw.trim();if(!txt)continue;const cs=getComputedStyle(t.parentElement);const fs=parseFloat(cs.fontSize);
+      g.fillStyle=cs.color;g.font=`${cs.fontStyle} ${cs.fontWeight} ${fs*S}px ${cs.fontFamily}`;g.textBaseline='alphabetic';
+      const rg=document.createRange();rg.selectNodeContents(t);const rects=[...rg.getClientRects()].filter(r=>r.width>0.5);if(!rects.length)continue;
+      const base=r=>Y(r.top+(r.height+fs*0.7)/2);
+      if(rects.length===1){const r=rects[0];g.fillText(raw,X(r.left),base(r));}
+      else{const words=txt.split(' ');for(const r of rects){let line='';while(words.length){const cand=line?line+' '+words[0]:words[0];if(!line||g.measureText(cand).width<=r.width*S+3){line=cand;words.shift();}else break;}if(line)g.fillText(line,X(r.left),base(r));}}}
+    return canvasPdf(c,name);
+  }finally{box.remove();}
+}
+function wireSharePdf(btnId,makeHtml,name,title){
+  const b=$('#'+btnId);if(!b)return;let file=null;
+  b.disabled=true;b.textContent='Preparing PDF…';
+  domPdf(makeHtml(),name).then(f=>{file=f;b.disabled=false;b.textContent='📄 Send PDF (WhatsApp)';}).catch(e=>{b.disabled=false;b.textContent='Send PDF';toast('PDF failed: '+(e.message||e));});
+  b.onclick=async()=>{if(!file)return;
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('PDF downloaded – share it from the Files app');}
+    catch(e){toast('Sharing is not available here – use Save to Drive');}};
 }
 
 /* ================= SIGNATURE + ADVANCES ================= */
@@ -578,13 +623,14 @@ function openAdv(sid,id){
 }
 function openAdvReceipt(id){
   const a=D.adv.find(x=>x.id===id);if(!a)return;const s=staffBy(a.sid)||{name:'?',phone:''};const phone=String(s.phone||'').replace(/\D/g,'');
-  sheet('Advance receipt',advHTML(a),`<button class="btn" id="arBack">Back</button><button class="btn" id="arEdit">Edit</button>${a.sig?'':'<button class="btn" id="arSign">✍ Staff signs</button>'}<button class="btn" id="arPdf">Create PDF</button>${phone?`<a class="btn wa" target="_blank" rel="noopener" href="${waLink(phone,advText(a))}">Send (WhatsApp)</a>`:''}`,esc(s.name)+' · '+money(a.amount)+' AED');
+  sheet('Advance receipt',advHTML(a),`<button class="btn" id="arBack">Back</button><button class="btn" id="arEdit">Edit</button>${a.sig?'':'<button class="btn" id="arSign">✍ Staff signs</button>'}<button class="btn" id="arPdf">Save to Drive</button><button class="btn wa" id="arShare">Send PDF</button>`,esc(s.name)+' · '+money(a.amount)+' AED');
   $('#arBack').onclick=()=>openStaff(a.sid);
+  wireSharePdf('arShare',()=>advHTML(a),`Advance receipt ${a.date} - ${s.name}.pdf`,`Advance receipt – ${s.name}`);
   $('#arEdit').onclick=()=>openAdv(a.sid,a.id);
   const sg=$('#arSign');if(sg)sg.onclick=()=>openSign(s.name+' · Advance',`<div class="kv total"><span>Advance received</span><b class="num">${money(a.amount)} AED</b></div>`,async img=>{a.sig={img,at:new Date().toISOString()};await save('adv',a);toast('Signed ✓');openAdvReceipt(a.id);});
   $('#arPdf').onclick=async()=>{const b=$('#arPdf');b.disabled=true;b.textContent='Creating…';
     try{const url=await api('hrMakePdf',pdfDoc(advHTML(a)),s.name+' - Advance '+a.date,a.date.slice(0,7));a.pdfUrl=url;await save('adv',a);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
-    catch(e){b.disabled=false;b.textContent='Create PDF';toast('PDF failed: '+(e.message||e));}};
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 
 /* ================= STAFF ================= */
