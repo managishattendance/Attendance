@@ -201,7 +201,7 @@ function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if
 const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
-let D={staff:[],dtype:[],doc:[],proc:[],pay:[],settings:{...DEFAULT_SETTINGS}};
+let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],settings:{...DEFAULT_SETTINGS}};
 let ATT_STAFF=[], OWNER='', SS_URL='';
 let TAB='home';
 let MONTH=defaultMonth();
@@ -276,13 +276,16 @@ function calc(p){
   const dedSum=r2(p.deds.reduce((a,d)=>a+(+d.amount||0),0));
   const addSum=r2(p.adds.reduce((a,d)=>a+(+d.amount||0),0));
   const gross=r2(basic+allow+extraPay+addSum);
-  const dedTotal=r2(absAmt+lateAmt+dedSum);
+  const adv=advLinesFor(p.sid,p.month);const advAmt=r2(adv.reduce((a,l)=>a+l.amount,0));
+  const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt);
   const net=r2(gross-dedTotal);
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(basic*0.05);
   const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,lateSets,lateAmt,dedSum,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
+function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
+function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function dedAmount(type,dayRate){if(!type)return 0;return type.mode==='days'?r2((+type.value||0)*dayRate):r2(+type.value||0);}
 const STATUS={draft:['Draft','warn'],approved:['Approved','on'],final:['Paid','ok']};
 
@@ -333,12 +336,12 @@ async function vPay(){
       <div class="stat"><span class="eyebrow">Paid</span><b>${items.filter(x=>x.p.status==='final').length}</b></div>
     </div>
     <div class="row-btns"><button class="btn primary" id="pAll" ${nAppr?'':'disabled'}>Run payroll for approved (${nAppr})</button><button class="btn" id="pExport">Export to Google Sheet</button></div>
-    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span><span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span></div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
+    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span><span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
   $('#main').querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>openPay(b.dataset.sid));
   $('#pAll').onclick=async()=>{const ap=items.filter(x=>x.p.status==='approved');for(const x of ap)await finalize(x.p);toast(ap.length+' payroll(s) done');vPay();};
   $('#pExport').onclick=async()=>{
-    const rows=[['Name','Position','Site','Basic','Allowances','Hours worked','Extra hours','Extra pay','Additions','Absences (days)','Absence deduction','Lateness deduction','Other deductions','Gross','Total deductions','Net','Status']];
-    items.forEach(({s,p,c})=>rows.push([s.name,s.position||'',s.site||'',c.basic,c.allow,c.worked,c.extraH,c.extraPay,c.addSum,c.absDed.length,c.absAmt,c.lateAmt,c.dedSum,c.gross,c.dedTotal,c.net,STATUS[p.status][0]]));
+    const rows=[['Name','Position','Site','Basic','Allowances','Hours worked','Extra hours','Extra pay','Additions','Absences (days)','Absence deduction','Lateness deduction','Advances','Other deductions','Gross','Total deductions','Net','Status']];
+    items.forEach(({s,p,c})=>rows.push([s.name,s.position||'',s.site||'',c.basic,c.allow,c.worked,c.extraH,c.extraPay,c.addSum,c.absDed.length,c.absAmt,c.lateAmt,c.advAmt,c.dedSum,c.gross,c.dedTotal,c.net,STATUS[p.status][0]]));
     try{const url=await api('hrExport',MONTH,JSON.stringify(rows));showLink('Export ready','The payroll table is in your Google Sheet.',url,'Open the Google Sheet');}catch(e){toast('Export failed: '+(e.message||e));}
   };
 }
@@ -373,6 +376,7 @@ function openPay(sid){
     <div class="block"><div class="sec-h"><h3>Late arrivals</h3><span class="chip ${c.lates.length?'warn':''}">${c.lates.length} late</span></div>
       ${c.lates.length?`<div class="small">${c.lates.map(l=>`${fmtD(l.date)} (${l.min} min)`).join(' · ')}</div>`:'<div class="small muted">No late arrivals.</div>'}
       ${+S().lateAmount>0?`<label class="small"><input type="checkbox" id="lateApply" ${p.lateApply?'checked':''} ${dis}> Apply the rule: ${S().lateEvery} lates = ${money(S().lateAmount)} AED (${c.lateSets} times)</label><div class="kv total"><span>Lateness deduction</span><span class="num">− ${money(c.lateAmt)} AED</span></div>`:'<div class="small muted">Lateness rule not set (Settings).</div>'}</div>
+    ${c.adv.length?`<div class="block"><div class="sec-h"><h3>Advances</h3><span class="num">− ${money(c.advAmt)} AED</span></div>${c.adv.map(l=>`<div class="line"><div style="min-width:0"><b>${esc(l.label)}</b></div><span class="num">− ${money(l.amount)}</span><span></span></div>`).join('')}<div class="small muted">Advances are added in Staff → the person → Advances.</div></div>`:''}
     <div class="block"><div class="sec-h"><h3>Deductions</h3><span class="num">− ${money(c.dedSum)} AED</span></div>
       ${p.deds.map((d,i)=>`<div class="line"><div style="min-width:0"><b>${esc(d.name)}</b><div class="small muted">${fmtDL(d.date)}${d.note?' · '+esc(d.note):''}</div></div><span class="num">− ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-dede="${i}">Edit</button><button class="btn ghost sm" data-dedx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No deductions.</div>'}
       ${!ro?`<div class="grid2"><div class="field"><label for="dType">Type</label><select id="dType">${D.dtype.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
@@ -420,7 +424,7 @@ function openPay(sid){
     on('bAppr',async()=>{await persist('approved');toast('Approved');closeSheet();vPay();openPay(sid);});
     on('bEdit',async()=>{p.status='draft';await save('pay',p);closeSheet();vPay();openPay(sid);});
     on('bFinal',async()=>{await finalize(p);vPay();openSlip(sid);});
-    on('bReopen',async()=>{const b=$('#bReopen');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to reopen';return;}p.status='draft';await save('pay',p);closeSheet();vPay();openPay(sid);});
+    on('bReopen',async()=>{const b=$('#bReopen');if(!b.dataset.sure){b.dataset.sure=1;b.textContent=p.sig?'Tap again (signature will be removed)':'Tap again to reopen';return;}p.status='draft';delete p.sig;await save('pay',p);closeSheet();vPay();openPay(sid);});
     on('bSlip',()=>openSlip(sid));
   };
   draw();
@@ -431,7 +435,7 @@ async function finalize(p){const c=calc(p);p.status='final';p.finalAt=new Date()
 function slipData(p){const c=p.status==='final'&&p.snap?{...calc(p),...p.snap}:calc(p);return c;}
 function slipHTML(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
-  const ded=[...p.abs.filter(a=>a.deduct).map(a=>[fmtDL(a.date),'Absence'+(a.note?' – '+a.note:''),c.dayRate]),...(c.lateAmt?[['','Repeated lateness ('+c.lates.length+' late arrivals: '+c.lates.map(l=>fmtD(l.date)).join(', ')+')',c.lateAmt]]:[]),...p.deds.map(d=>[fmtDL(d.date),d.name+(d.note?' – '+d.note:''),d.amount])];
+  const ded=[...p.abs.filter(a=>a.deduct).map(a=>[fmtDL(a.date),'Absence'+(a.note?' – '+a.note:''),c.dayRate]),...(c.lateAmt?[['','Repeated lateness ('+c.lates.length+' late arrivals: '+c.lates.map(l=>fmtD(l.date)).join(', ')+')',c.lateAmt]]:[]),...(c.adv||[]).map(l=>['',l.label,l.amount]),...p.deds.map(d=>[fmtDL(d.date),d.name+(d.note?' – '+d.note:''),d.amount])];
   return `<div class="slip">
    <table style="margin:0"><tr><td style="border:0;padding:0"><h1>${esc(S().company)}</h1><div style="color:#5d6760">Payslip · ${esc(monthLabel(p.month))}</div></td><td class="r" style="border:0;padding:0"></td></tr></table>
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${s.attId?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
@@ -446,6 +450,7 @@ function slipHTML(sid){
     <tr><td><b>Total deductions</b></td><td class="r"><b>− ${money(c.dedTotal)}</b></td></tr></table>
    <table><tr><td style="font-size:16px"><b>Net salary</b></td><td class="r" style="font-size:18px"><b>${money(c.net)} AED</b></td></tr></table>
    ${p.note?`<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>`:''}
+   ${p.status==='final'?sigBlock(s,p.sig,'I confirm I received my salary for '+monthLabel(p.month)+'.'):''}
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;
 }
 function slipText(sid){
@@ -455,19 +460,86 @@ function slipText(sid){
   if(c.extraH)L.push(`Extra hours (${c.extraH} h): ${money(c.extraPay)} AED`);
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
-  if(ab.length||c.lateAmt||p.deds.length){L.push('','*Deductions*');ab.forEach(a=>L.push(`- ${fmtD(a.date)}: Absence${a.note?' ('+a.note+')':''} – ${money(c.dayRate)} AED`));if(c.lateAmt)L.push(`- Repeated lateness (${c.lates.length}x): ${money(c.lateAmt)} AED`);p.deds.forEach(d=>L.push(`- ${fmtD(d.date)}: ${d.name}${d.note?' ('+d.note+')':''} – ${money(d.amount)} AED`));}
+  if(ab.length||c.lateAmt||p.deds.length||(c.adv||[]).length){L.push('','*Deductions*');(c.adv||[]).forEach(l=>L.push(`- ${l.label}: ${money(l.amount)} AED`));ab.forEach(a=>L.push(`- ${fmtD(a.date)}: Absence${a.note?' ('+a.note+')':''} – ${money(c.dayRate)} AED`));if(c.lateAmt)L.push(`- Repeated lateness (${c.lates.length}x): ${money(c.lateAmt)} AED`);p.deds.forEach(d=>L.push(`- ${fmtD(d.date)}: ${d.name}${d.note?' ('+d.note+')':''} – ${money(d.amount)} AED`));}
   L.push('',`*Net salary: ${money(c.net)} AED*`);if(p.note)L.push('',`Note: ${p.note}`);
   return L.join('\n');
 }
 function openSlip(sid){
   const s=staffBy(sid);const p=getPay(sid);
   const phone=String(s.phone||'').replace(/\D/g,'');
-  sheet('Payslip',slipHTML(sid),`<button class="btn" id="sCopy">Copy text</button><button class="btn" id="sPdf">Create PDF</button>${phone?`<a class="btn wa" target="_blank" rel="noopener" href="${waLink(phone,slipText(sid))}">Send to ${esc(s.name.split(' ')[0])} (WhatsApp)</a>`:`<span class="small muted">Add the staff WhatsApp number to send it</span>`}`,esc(s.name)+' · '+esc(monthLabel(p.month)));
+  sheet('Payslip',slipHTML(sid),`${p.status==='final'&&!p.sig?'<button class="btn" id="sSign">✍ Staff signs</button>':''}<button class="btn" id="sCopy">Copy text</button><button class="btn" id="sPdf">Create PDF</button>${phone?`<a class="btn wa" target="_blank" rel="noopener" href="${waLink(phone,slipText(sid))}">Send to ${esc(s.name.split(' ')[0])} (WhatsApp)</a>`:`<span class="small muted">Add the staff WhatsApp number to send it</span>`}`,esc(s.name)+' · '+esc(monthLabel(p.month)));
+  const sg=$('#sSign');if(sg)sg.onclick=()=>openSign(s.name+' · Salary '+monthLabel(p.month),`<div class="kv total"><span>Net salary</span><b class="num">${money(slipData(p).net)} AED</b></div>`,async img=>{p.sig={img,at:new Date().toISOString()};await save('pay',p);toast('Signed ✓');vPay();openSlip(sid);});
   $('#sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(slipText(sid));toast('Text copied');}catch(e){toast('Copy failed');}};
   $('#sPdf').onclick=async()=>{const b=$('#sPdf');b.disabled=true;b.textContent='Creating…';
-    try{const html=`\x3Chtml>\x3Chead>\x3Cmeta charset="utf-8">\x3Cstyle>${[...document.styleSheets].length?'':''}body{font-family:Arial,sans-serif}.slip{font-size:13px}.slip table{width:100%;border-collapse:collapse;margin-top:8px}.slip td,.slip th{padding:6px 8px;border-top:1px solid #e3e6df;text-align:left}.slip .r{text-align:right}.slip h1{font-size:20px;margin:0}\x3C/style>\x3C/head>\x3Cbody>${slipHTML(sid)}\x3C/body>\x3C/html>`;
+    try{const html=pdfDoc(slipHTML(sid));
       const url=await api('hrMakePdf',html,s.name+' - Payslip '+p.month,p.month);p.pdfUrl=url;await save('pay',p);
       b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    catch(e){b.disabled=false;b.textContent='Create PDF';toast('PDF failed: '+(e.message||e));}};
+}
+
+/* ================= SIGNATURE + ADVANCES ================= */
+function pdfDoc(inner){return `\x3Chtml>\x3Chead>\x3Cmeta charset="utf-8">\x3Cstyle>body{font-family:Arial,sans-serif}.slip{font-size:13px}.slip table{width:100%;border-collapse:collapse;margin-top:8px}.slip td,.slip th{padding:6px 8px;border-top:1px solid #e3e6df;text-align:left}.slip .r{text-align:right}.slip h1{font-size:20px;margin:0}.slip img.sig{height:70px}\x3C/style>\x3C/head>\x3Cbody>${inner}\x3C/body>\x3C/html>`;}
+function fmtDT(iso){const d=new Date(iso);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+function sigBlock(s,sig,text){
+  return sig?`<table style="margin-top:14px"><tr><td style="border-top:1px solid #e3e6df"><div style="color:#5d6760;font-size:12px">${esc(text)}</div><img class="sig" src="${sig.img}" alt="Signature" style="height:70px;display:block;margin:6px 0"><div><b>${esc(s.name)}</b> · signed on ${fmtDT(sig.at)}</div></td></tr></table>`
+    :`<table style="margin-top:14px"><tr><td style="border-top:1px solid #e3e6df;color:#5d6760">${esc(text)}<br><br>Signature: ______________________ &nbsp; Date: ____________</td></tr></table>`;
+}
+function openSign(title,info,cb){
+  sheet(title,`${info}<div class="small muted">The staff member signs with a finger in the white box, then taps <b>I received</b>.</div>
+    <canvas id="sigC" style="width:100%;height:220px;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none;display:block"></canvas>`,
+    `<button class="btn" id="sigClr">Clear</button><button class="btn primary" id="sigOk" disabled>I received</button>`);
+  const c=$('#sigC'),ok=$('#sigOk');const dpr=window.devicePixelRatio||1;
+  const fit=()=>{c.width=c.clientWidth*dpr;c.height=c.clientHeight*dpr;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.lineWidth=2.6*dpr;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#111';};
+  fit();let drawing=false,dirty=false;const g=c.getContext('2d');
+  const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr];};
+  c.addEventListener('pointerdown',e=>{e.preventDefault();drawing=true;c.setPointerCapture(e.pointerId);const [x,y]=pt(e);g.beginPath();g.moveTo(x,y);g.lineTo(x+0.1,y+0.1);g.stroke();});
+  c.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const [x,y]=pt(e);g.lineTo(x,y);g.stroke();dirty=true;ok.disabled=false;});
+  const end=()=>{drawing=false;};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+  $('#sigClr').onclick=()=>{fit();dirty=false;ok.disabled=true;};
+  ok.onclick=async()=>{if(!dirty)return;ok.disabled=true;ok.textContent='Saving…';
+    const w=420,h=Math.round(w*c.height/c.width);const o=document.createElement('canvas');o.width=w;o.height=h;const og=o.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,w,h);og.drawImage(c,0,0,w,h);
+    let img=o.toDataURL('image/png');if(img.length>30000)img=o.toDataURL('image/jpeg',0.6);
+    try{await cb(img);}catch(e){ok.disabled=false;ok.textContent='I received';toast('Could not save: '+(e.message||e));}};
+}
+function advPlan(a){const n=Math.max(1,+a.months||1),from=a.from||a.date.slice(0,7);return n>1?`${money(r2(a.amount/n))} AED per month, ${monthLabel(from)} – ${monthLabel(addMonth(from,n-1))}`:`from ${monthLabel(from)} salary`;}
+function advHTML(a){const s=staffBy(a.sid)||{name:'?'};
+  return `<div class="slip"><h1>${esc(S().company)}</h1><div style="color:#5d6760">Advance receipt · ${fmtDL(a.date)}</div>
+   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')}${s.site?' · '+esc(s.site):''}</td></tr>
+   <tr><td><b>Date</b></td><td>${fmtDL(a.date)}</td></tr>${a.reason?`<tr><td><b>Reason</b></td><td>${esc(a.reason)}</td></tr>`:''}
+   <tr><td><b>Repayment</b></td><td>Deducted ${advPlan(a)}</td></tr>
+   <tr><td style="font-size:16px"><b>Advance amount</b></td><td class="r" style="font-size:18px"><b>${money(a.amount)} AED</b></td></tr></table>
+   ${sigBlock(s,a.sig,'I confirm I received this advance of '+money(a.amount)+' AED, to be deducted from my salary.')}
+   <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;}
+function advText(a){const s=staffBy(a.sid)||{name:'?'};return [`*${S().company} – Advance receipt*`,`Name: ${s.name}`,`Date: ${fmtDL(a.date)}`,`Amount: ${money(a.amount)} AED`,...(a.reason?[`Reason: ${a.reason}`]:[]),`Repayment: deducted ${advPlan(a)}`,...(a.sig?['',`Signed on ${fmtDT(a.sig.at)} ✅`]:[])].join('\n');}
+function openAdv(sid,id){
+  const o=id?D.adv.find(a=>a.id===id):null;const a=o?{...o}:{id:uid(),sid,amount:'',date:today(),reason:'',from:today().slice(0,7),months:1};
+  const s=staffBy(sid);
+  sheet((o?'Edit advance · ':'New advance · ')+(s?s.name:''),`
+    <div class="grid2">
+      <div class="field"><label for="a-amt">Amount (AED)</label><input id="a-amt" type="number" step="0.01" value="${esc(a.amount)}"></div>
+      <div class="field"><label for="a-date">Date given</label><input id="a-date" type="date" value="${esc(a.date)}"></div>
+      <div class="field"><label for="a-from">Deduct from the salary of</label><input id="a-from" type="month" value="${esc(a.from)}"></div>
+      <div class="field"><label for="a-n">Number of months</label><input id="a-n" type="number" min="1" step="1" value="${esc(a.months)}"></div>
+    </div>
+    <div class="field"><label for="a-reason">Reason (optional)</label><input id="a-reason" value="${esc(a.reason)}" placeholder="e.g. family need"></div>
+    ${o&&o.sig?'<div class="notice">This advance is already signed. Saving changes will remove the signature.</div>':''}`,
+    `${o?'<button class="btn danger" id="aDel">Delete</button>':''}<button class="btn primary" id="aSave">Save</button>`);
+  $('#a-date').onchange=e=>{if(!o)$('#a-from').value=String(e.target.value).slice(0,7);};
+  $('#aSave').onclick=async()=>{const amt=+$('#a-amt').value;if(!(amt>0))return toast('Enter an amount');
+    Object.assign(a,{amount:r2(amt),date:$('#a-date').value||today(),from:$('#a-from').value||($('#a-date').value||today()).slice(0,7),months:Math.max(1,Math.round(+$('#a-n').value||1)),reason:$('#a-reason').value.trim()});
+    if(o&&o.sig&&(o.amount!==a.amount||o.date!==a.date||o.from!==a.from||o.months!==a.months||o.reason!==a.reason))delete a.sig;
+    const locked=D.pay.filter(p=>p.sid===sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<a.months;i++)if(addMonth(a.from,i)===m)return true;return false;});
+    await save('adv',a);toast(locked.length?'Saved. Note: payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this advance.':'Advance saved');openAdvReceipt(a.id);};
+  const d=$('#aDel');if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return;}await remove('adv',a.id);toast('Deleted');openStaff(sid);};
+}
+function openAdvReceipt(id){
+  const a=D.adv.find(x=>x.id===id);if(!a)return;const s=staffBy(a.sid)||{name:'?',phone:''};const phone=String(s.phone||'').replace(/\D/g,'');
+  sheet('Advance receipt',advHTML(a),`<button class="btn" id="arBack">Back</button><button class="btn" id="arEdit">Edit</button>${a.sig?'':'<button class="btn" id="arSign">✍ Staff signs</button>'}<button class="btn" id="arPdf">Create PDF</button>${phone?`<a class="btn wa" target="_blank" rel="noopener" href="${waLink(phone,advText(a))}">Send (WhatsApp)</a>`:''}`,esc(s.name)+' · '+money(a.amount)+' AED');
+  $('#arBack').onclick=()=>openStaff(a.sid);
+  $('#arEdit').onclick=()=>openAdv(a.sid,a.id);
+  const sg=$('#arSign');if(sg)sg.onclick=()=>openSign(s.name+' · Advance',`<div class="kv total"><span>Advance received</span><b class="num">${money(a.amount)} AED</b></div>`,async img=>{a.sig={img,at:new Date().toISOString()};await save('adv',a);toast('Signed ✓');openAdvReceipt(a.id);});
+  $('#arPdf').onclick=async()=>{const b=$('#arPdf');b.disabled=true;b.textContent='Creating…';
+    try{const url=await api('hrMakePdf',pdfDoc(advHTML(a)),s.name+' - Advance '+a.date,a.date.slice(0,7));a.pdfUrl=url;await save('adv',a);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Create PDF';toast('PDF failed: '+(e.message||e));}};
 }
 
@@ -510,6 +582,7 @@ function openStaff(id){
     </div>
     <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes">${esc(s.notes)}</textarea></div>
     ${s.history?.length?`<div class="block"><h3>Change history</h3>${s.history.slice().reverse().map(h=>`<div class="small">${fmtDL(h.date)} · ${esc(h.field)} : ${esc(h.old)} → <b>${esc(h.new)}</b></div>`).join('')}</div>`:''}
+    ${o?`<div class="block"><div class="sec-h"><h3>Advances</h3><button class="btn sm" id="advNew">+ New advance</button></div>${D.adv.filter(a=>a.sid===s.id).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<button class="item" data-adv="${a.id}" style="padding:10px 0"><div style="min-width:0"><div class="t">${money(a.amount)} AED · ${fmtDL(a.date)}</div><div class="s">${esc(a.reason||'')}${a.reason?' · ':''}deducted ${advPlan(a)}</div></div><div class="r">${a.sig?'<span class="chip ok">✍ Signed</span>':'<span class="chip warn">Not signed</span>'}</div></button>`).join('')||'<div class="small muted">No advances.</div>'}</div>`:''}
     <div class="small muted">A salary change applies to payrolls not yet approved. Payrolls already done do not change.</div>`,
     `${o?'<button class="btn danger" id="fDel">Delete</button>':''}<button class="btn primary" id="fSave">Save</button>`);
   $('#fSave').onclick=async()=>{
@@ -520,6 +593,8 @@ function openStaff(id){
     await save('staff',n);
     for(const p of D.pay.filter(p=>p.sid===n.id&&p.status==='draft')){p.basic=n.basic;p.allow=n.allow;await save('pay',p);}
     closeSheet();toast('Saved');render();};
+  const an=$('#advNew');if(an)an.onclick=()=>openAdv(s.id,null);
+  $('.sheet-b').querySelectorAll('[data-adv]').forEach(b=>b.onclick=()=>openAdvReceipt(b.dataset.adv));
   const del=$('#fDel');if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again to delete';return;}await remove('staff',s.id);closeSheet();toast('Deleted');render();};
 }
 
