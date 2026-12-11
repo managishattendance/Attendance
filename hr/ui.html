@@ -232,7 +232,7 @@ function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if
 const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
-let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],settings:{...DEFAULT_SETTINGS}};
+let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],case:[],settings:{...DEFAULT_SETTINGS}};
 let ATT_STAFF=[], OWNER='', SS_URL='';
 let TAB='home';
 let MONTH=defaultMonth();
@@ -263,13 +263,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['pay','Payroll'],['staff','Staff'],['adv','Advances'],['alw','Allowances'],['docs','Documents'],['proc','Procedures'],['set','Settings']];
+const TABS=[['home','Home'],['pay','Payroll'],['staff','Staff'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['set','Settings']];
 function renderTabs(){
   const n=alerts().length;
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({home:vHome,pay:vPay,staff:vStaff,adv:vAdv,alw:vAlw,docs:vDocs,proc:vProc,set:vSet})[TAB]();}
+function render(){({home:vHome,pay:vPay,staff:vStaff,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -718,6 +718,125 @@ function openAdvReceipt(id){
   const sg=$('#arSign');if(sg)sg.onclick=()=>openSign(s.name+' · Advance',`<div class="kv total"><span>Advance received</span><b class="num">${money(a.amount)} AED</b></div>`,async img=>{a.sig={img,at:new Date().toISOString()};await save('adv',a);toast('Signed ✓');openAdvReceipt(a.id);});
   $('#arPdf').onclick=async()=>{const b=$('#arPdf');b.disabled=true;b.textContent='Creating…';
     try{const url=await api('hrMakePdf',pdfDoc(advHTML(a)),s.name+' - Advance '+a.date,a.date.slice(0,7));a.pdfUrl=url;await save('adv',a);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
+}
+
+/* ================= ONBOARDING / OFFBOARDING ================= */
+const FLOW={
+ on:{title:'Onboarding',steps:[
+  {id:'docs',t:'Collect the documents',w:'Ask the new staff for: passport copy (valid 6+ months), passport photo (white background), current visa page or cancellation paper if already in the UAE, Emirates ID if they have one, and any certificate needed for the job. Upload each one in Documents.',docs:['Passport','Photo','Visa','Emirates ID']},
+  {id:'offer',t:'Offer letter',w:'Prepare the MOHRE offer letter (position, salary, allowances, working hours, probation). The staff member signs it. Keep a copy in Documents → Offer letter.',docs:['Offer letter']},
+  {id:'permit',t:'Work permit (MOHRE)',w:'Apply for the work permit through MOHRE (Tasheel / Business Service Centre / MOHRE app) and pay the fees. Use your PRO or typing centre if needed.',docs:[]},
+  {id:'contract',t:'Employment contract',w:'Print the MOHRE employment contract; the staff member signs it. Upload it in Documents → Labour contract. Probation can be up to 6 months.',docs:['Labour contract']},
+  {id:'entry',t:'Entry permit / change of status',w:'If the person is outside the UAE: entry permit. If inside the UAE: change of status. Done with GDRFA (Dubai) or ICP (other emirates such as Sharjah), usually through your PRO / typing centre.',docs:[]},
+  {id:'medical',t:'Medical fitness test',w:'Book the medical fitness test at an approved centre. Upload the result in Documents → Medical fitness.',docs:['Medical fitness']},
+  {id:'insurance',t:'Health insurance',w:'Add the staff member to the company health insurance before the visa is issued. Upload the insurance card in Documents → Health insurance.',docs:['Health insurance']},
+  {id:'visa',t:'Emirates ID & residence visa',w:'Emirates ID biometrics, then the residence visa is issued. Upload both in Documents (Visa, Emirates ID) with their expiry dates – the app will warn you before they expire.',docs:['Visa','Emirates ID']},
+  {id:'health',t:'Food handler health card & hygiene training',w:'Food staff need an occupational health card from the municipality (Dubai Municipality for Dubai, Sharjah Municipality for Sharjah) and basic food hygiene training. Upload it in Documents → Health card with the expiry date.',docs:['Health card']},
+  {id:'pay',t:'Salary set-up',w:'Add the basic salary, WhatsApp number and join date in Staff. If salary is paid by bank, register the staff in your WPS (bank / exchange house). Remind them to subscribe to the UAE unemployment insurance (ILOE), which is their own obligation.',docs:[]},
+  {id:'rules',t:'Internal regulations signed',w:'Explain the company internal regulations and have the staff member sign them (the poster says every employee must sign). Keep the signed copy in Documents → Other.',docs:[]},
+  {id:'tablet',t:'Attendance tablet & schedule',w:'Add the staff member on the attendance tablet, register the face, set the schedule and days off. Then link them in Managish HR → Staff → Link to attendance.',docs:[]},
+  {id:'intro',t:'First day: induction',w:'Uniform and locker, tour of the restaurant, station training, hygiene rules, break rules, who to call. Note the probation end date.',docs:[]}
+ ]},
+ off:{title:'Offboarding',steps:[
+  {id:'letter',t:'Resignation or termination letter',w:'Get the resignation letter signed by the staff member (or give the termination letter). Note the last working day and the notice period from the contract.',docs:[]},
+  {id:'settle',t:'Final settlement calculation',w:'Use the calculator below: remaining salary, unused leave, end-of-service gratuity and any advance still to repay. Check the result with your PRO.',docs:[]},
+  {id:'property',t:'Return of company property',w:'Uniform, keys, locker, any equipment or documents. Note anything missing.',docs:[]},
+  {id:'tablet',t:'Attendance tablet & schedule',w:'Remove the person from the schedule and set them inactive on the attendance tablet after the last day.',docs:[]},
+  {id:'permit',t:'Cancel the work permit (MOHRE)',w:'Apply for the work permit cancellation through MOHRE / Tasheel; the staff member signs the cancellation.',docs:[]},
+  {id:'visa',t:'Cancel the residence visa',w:'Cancel the visa and Emirates ID with GDRFA (Dubai) or ICP (Sharjah and others), usually through your PRO. The person then has a grace period to leave or change status – check the exact period with your PRO.',docs:['Visa','Emirates ID']},
+  {id:'insurance',t:'Health insurance & health card',w:'Remove the person from the company health insurance after the visa cancellation.',docs:['Health insurance']},
+  {id:'pay',t:'Pay the final settlement & signature',w:'Pay the final settlement (UAE law: within 14 days after the end of the contract). The staff member signs the Final settlement PDF below. Upload it in Documents → Final settlement.',docs:['Final settlement']},
+  {id:'close',t:'Close the file',w:'Experience certificate if requested. Then set the staff member Inactive in Managish HR (button below).',docs:[]}
+ ]}
+};
+function caseProgress(c){const st=FLOW[c.type].steps;const n=st.filter(x=>c.steps?.[x.id]?.done).length;return {n,total:st.length,pct:Math.round(n*100/st.length)};}
+function vOnb(){
+  const list=D.case.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||b.start.localeCompare(a.start));
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Step-by-step guide</div><h2>Onboarding & offboarding</h2></div>
+    <div class="row-btns"><button class="btn primary" id="oNew">+ New staff (onboarding)</button><button class="btn" id="fNew">Staff leaving (offboarding)</button></div></div>
+    <div class="small muted">A guide based on UAE practice. Rules and fees change – always confirm with your PRO or typing centre.</div>
+    <div class="list">${list.map(c=>{const p=caseProgress(c);return `<button class="item" data-id="${c.id}"><div style="min-width:0"><div class="t">${esc(nameOf(c.sid))}</div><div class="s">${FLOW[c.type].title} · started ${fmtDL(c.start)}</div><div style="height:6px;background:var(--surface-2);border-radius:3px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${p.pct}%;background:var(--accent)"></div></div></div><div class="r"><span class="chip ${c.closed?'ok':p.n?'on':'warn'}">${c.closed?'Done':p.n+'/'+p.total}</span></div></button>`;}).join('')||'<div class="empty">No onboarding or offboarding in progress.</div>'}</div>`;
+  $('#oNew').onclick=()=>newCase('on');$('#fNew').onclick=()=>newCase('off');
+  $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openCase(b.dataset.id));
+}
+function newCase(type){
+  sheet(type==='on'?'New staff – onboarding':'Staff leaving – offboarding',`
+    ${type==='on'?`<div class="field"><label for="c-name">Full name of the new staff (as on the passport)</label><input id="c-name"></div>
+      <div class="small muted">Or choose someone already in Staff:</div>`:''}
+    ${staffPick('c-staff','')}
+    <div class="grid2"><div class="field"><label for="c-date">${type==='on'?'Expected start date':'Last working day'}</label><input id="c-date" type="date" value="${today()}"></div>
+    ${type==='on'?`<div class="field"><label for="c-pos">Position</label><input id="c-pos"></div>`:''}</div>`,
+    `<button class="btn primary" id="cGo">Start</button>`);
+  $('#cGo').onclick=async()=>{let sid=$('#c-staff').value;
+    if(!sid&&type==='on'){const nm=($('#c-name').value||'').trim();if(!nm)return toast('Enter a name or choose a staff member');
+      const st={id:uid(),name:nm,position:($('#c-pos').value||'').trim(),dept:'Kitchen',site:'Aljada',attId:'',basic:0,phone:'',payMethod:'Cash',joinDate:$('#c-date').value||'',notes:'',active:true,history:[]};await save('staff',st);sid=st.id;}
+    if(!sid)return toast('Choose the staff member');
+    const c={id:uid(),sid,type,start:today(),date:$('#c-date').value||today(),steps:{},notes:'',closed:false};await save('case',c);render();openCase(c.id);};
+}
+function settleCalc(c){const s=staffBy(c.sid)||{};const st=c.settle||{};const basic=+(st.basic??s.basic)||0,day=basic/30;
+  const join=st.join||s.joinDate||'',last=c.date;let years=0;if(join&&last)years=Math.max(0,(new Date(last+'T12:00')-new Date(join+'T12:00'))/864e5/365);
+  let grat=0;if(years>=1){grat=day*21*Math.min(years,5)+(years>5?day*30*(years-5):0);grat=Math.min(grat,basic*24);}
+  const leave=day*(+st.leaveDays||0),days=day*(+st.salaryDays||0);
+  const lastM=last.slice(0,7);const advLeft=D.adv.filter(a=>a.sid===c.sid).reduce((t,a)=>{const n=Math.max(1,+a.months||1),from=a.from||a.date.slice(0,7);let x=0;for(let i=0;i<n;i++)if(addMonth(from,i)>lastM)x+=(+a.amount||0)/n;return t+x;},0);
+  const other=+st.other||0,ded=+st.ded||0;const total=r2(days+leave+grat+other-advLeft-ded);
+  return {basic,day:r2(day),join,last,years:Math.round(years*100)/100,grat:r2(grat),leave:r2(leave),days:r2(days),advLeft:r2(advLeft),other:r2(other),ded:r2(ded),total,leaveDays:+st.leaveDays||0,salaryDays:+st.salaryDays||0};}
+function settleHTML(c){const s=staffBy(c.sid)||{name:'?'};const k=settleCalc(c);const row=(l,v,neg)=>`<tr><td>${l}</td><td class="r">${neg?'− ':''}${money(v)}</td></tr>`;
+  return `<div class="slip">${slipHead('Final settlement · '+fmtDL(c.date))}
+   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')}</td></tr>
+   <tr><td><b>Join date</b></td><td>${k.join?fmtDL(k.join):'–'}</td></tr><tr><td><b>Last working day</b></td><td>${fmtDL(k.last)}</td></tr><tr><td><b>Service</b></td><td>${k.years} year(s)</td></tr></table>
+   <table><tr><th>Item</th><th class="r">AED</th></tr>
+    ${row(`Salary for ${k.salaryDays} day(s) not yet paid`,k.days)}${row(`Unused annual leave (${k.leaveDays} day(s))`,k.leave)}${row('End-of-service gratuity',k.grat)}${k.other?row('Other amounts due',k.other):''}
+    ${k.advLeft?row('Advances not yet repaid',k.advLeft,true):''}${k.ded?row('Other deductions',k.ded,true):''}
+    <tr><td style="font-size:16px"><b>Total final settlement</b></td><td class="r" style="font-size:18px"><b>${money(k.total)} AED</b></td></tr></table>
+   ${sigBlock(s,c.sig,'I confirm I received my final settlement of '+money(k.total)+' AED and have no further claims.')}
+   <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())}.</p></div>`;}
+function openCase(id){
+  const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};const F=FLOW[c.type];c.steps=c.steps||{};const p=caseProgress(c);
+  const docState2=t=>{const d=D.doc.filter(x=>x.sid===c.sid&&x.type===t).sort((a,b)=>(b.expiry||'').localeCompare(a.expiry||''))[0];if(!d)return '<span class="chip bad">Missing</span>';const st=docState(d);return `<span class="chip ${st.c||'ok'}">${st.c==='bad'?'Expired':'In file'}</span>`;};
+  const k=c.type==='off'?settleCalc(c):null;
+  sheet(F.title+' · '+s.name,`
+    <div class="kv"><span>${c.type==='on'?'Start date':'Last working day'}: <b>${fmtDL(c.date)}</b></span><span class="chip on">${p.n}/${p.total} steps</span></div>
+    <div style="height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden"><div style="height:100%;width:${p.pct}%;background:var(--accent)"></div></div>
+    <div class="list">${F.steps.map((x,i)=>{const d=c.steps[x.id]||{};return `<div class="item" style="grid-template-columns:auto minmax(0,1fr);align-items:start">
+      <input type="checkbox" data-step="${x.id}" ${d.done?'checked':''} style="width:24px;height:24px;margin-top:2px" aria-label="Done">
+      <div style="min-width:0"><div class="t">${i+1}. ${esc(x.t)} ${d.done?`<span class="chip ok">Done ${fmtD(d.date)}</span>`:''}</div>
+      <div class="s" style="margin-top:4px">${esc(x.w)}</div>
+      ${x.docs.length?`<div class="row-btns" style="margin-top:6px">${x.docs.map(t=>`<span class="small">${esc(t)}</span> ${docState2(t)}`).join(' ')}</div>`:''}
+      <input class="btn sm" data-note="${x.id}" value="${esc(d.note||'')}" placeholder="Note (optional)" style="font-weight:500;width:100%;margin-top:6px;text-align:left"></div></div>`;}).join('')}</div>
+    ${c.type==='off'?`<div class="block"><h3>Final settlement calculator</h3>
+      <div class="grid2">
+        <div class="field"><label for="k-basic">Basic salary (AED)</label><input id="k-basic" type="number" value="${k.basic}"></div>
+        <div class="field"><label for="k-join">Join date</label><input id="k-join" type="date" value="${esc(k.join)}"></div>
+        <div class="field"><label for="k-sd">Salary days not yet paid</label><input id="k-sd" type="number" value="${k.salaryDays}"></div>
+        <div class="field"><label for="k-ld">Unused leave days</label><input id="k-ld" type="number" value="${k.leaveDays}"></div>
+        <div class="field"><label for="k-oth">Other amounts due (AED)</label><input id="k-oth" type="number" value="${k.other}"></div>
+        <div class="field"><label for="k-ded">Other deductions (AED)</label><input id="k-ded" type="number" value="${k.ded}"></div></div>
+      <div class="small muted">Gratuity estimate: 21 days of basic salary per year for the first 5 years, 30 days after, nothing under 1 year of service. Advances not yet repaid are deducted automatically. Confirm with your PRO.</div>
+      <div class="kv total"><span>Estimated final settlement</span><b class="num">${money(k.total)} AED</b></div>
+      <div class="row-btns"><button class="btn" id="kCalc">Update</button><button class="btn" id="kView">Final settlement PDF</button></div></div>`:''}
+    <div class="field"><label for="c-notes">Notes</label><textarea id="c-notes">${esc(c.notes||'')}</textarea></div>`,
+    `<button class="btn danger" id="cDel">Delete</button>${c.type==='off'&&s.active!==false?'<button class="btn" id="cInact">Set staff inactive</button>':''}<button class="btn" id="cDocs">Open documents</button><button class="btn primary" id="cSave">Save</button>`,
+    (c.type==='on'?'New staff':'Staff leaving')+(c.closed?' · <span class="chip ok">Done</span>':''));
+  const collect=()=>{document.querySelectorAll('[data-step]').forEach(b=>{const id=b.dataset.step;const d=c.steps[id]||{};if(b.checked&&!d.done){d.done=true;d.date=today();}if(!b.checked){d.done=false;delete d.date;}c.steps[id]=d;});
+    document.querySelectorAll('[data-note]').forEach(i=>{const d=c.steps[i.dataset.note]||{};d.note=i.value.trim();c.steps[i.dataset.note]=d;});c.notes=$('#c-notes').value;
+    if(c.type==='off'){c.settle={basic:+$('#k-basic').value||0,join:$('#k-join').value,salaryDays:+$('#k-sd').value||0,leaveDays:+$('#k-ld').value||0,other:+$('#k-oth').value||0,ded:+$('#k-ded').value||0};}
+    const pr=caseProgress(c);c.closed=pr.n===pr.total;};
+  document.querySelectorAll('[data-step]').forEach(b=>b.onchange=async()=>{const sh=document.querySelector('#ov .sheet'),y=sh?sh.scrollTop:0;collect();await save('case',c);openCase(c.id);const s2=document.querySelector('#ov .sheet');if(s2)s2.scrollTop=y;});
+  $('#cSave').onclick=async()=>{collect();await save('case',c);toast('Saved');render();openCase(c.id);};
+  $('#cDocs').onclick=async()=>{collect();await save('case',c);openFile(c.sid);};
+  const kc=$('#kCalc');if(kc)kc.onclick=async()=>{collect();if(c.sig){delete c.sig;}await save('case',c);openCase(c.id);};
+  const kv=$('#kView');if(kv)kv.onclick=async()=>{collect();await save('case',c);openSettle(c.id);};
+  const ci=$('#cInact');if(ci)ci.onclick=async()=>{if(!ci.dataset.sure){ci.dataset.sure=1;ci.textContent='Tap again to confirm';return;}collect();const st=staffBy(c.sid);if(st){st.active=false;await save('staff',st);}await save('case',c);toast('Staff set inactive');render();openCase(c.id);};
+  const del=$('#cDel');del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again to delete';return;}await remove('case',c.id);closeSheet();render();};
+}
+function openSettle(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};
+  sheet('Final settlement',settleHTML(c),`<button class="btn" id="sBack2">Back</button>${c.sig?'':'<button class="btn" id="sSign2">✍ Staff signs</button>'}<button class="btn" id="sDrive2">Save to Drive</button><button class="btn wa" id="sShare2">Send PDF</button>`,esc(s.name));
+  $('#sBack2').onclick=()=>openCase(c.id);
+  wireSharePdf('sShare2',()=>settleHTML(c),`Final settlement - ${s.name}.pdf`,`Final settlement – ${s.name}`);
+  const sg=$('#sSign2');if(sg)sg.onclick=()=>openSign(s.name+' · Final settlement',`<div class="kv total"><span>Final settlement</span><b class="num">${money(settleCalc(c).total)} AED</b></div>`,async img=>{c.sig={img,at:new Date().toISOString()};await save('case',c);toast('Signed ✓');openSettle(c.id);});
+  $('#sDrive2').onclick=async()=>{const b=$('#sDrive2');b.disabled=true;b.textContent='Creating…';
+    try{const url=await api('hrMakePdf',pdfDoc(settleHTML(c)),s.name+' - Final settlement',c.date.slice(0,7));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 
