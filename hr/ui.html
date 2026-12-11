@@ -298,8 +298,8 @@ function calc(p){
   const rows=attFor(p.sid).filter(r=>r.date>=p.from&&r.date<=p.to);
   const weeks={};let worked=0,daysWorked=new Set();
   const stf=staffBy(p.sid)||{};const pbd=st.breakDept||'kitchen';const dep=r=>((r.dept||stf.dept||'')+'').toLowerCase();const isPaid=r=>pbd==='both'||(pbd==='kitchen'&&/kitchen|boh|back/.test(dep(r)))||(pbd==='foh'&&/foh|front/.test(dep(r)));
-  let paidBrk=0;const noBrk=[];const own=stf.brkMin!==''&&stf.brkMin!=null;if(pbd!=='none'||own)for(const r of rows){if((!own&&!isPaid(r))||r.brk==null||r.brk==='')continue;const worked=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(worked<=0)continue;
-    const miss=Math.max(0,(own?+stf.brkMin:(+st.breakMin||0))-(+r.brk||0));if(miss>0){const adj=Math.min(miss/60,worked);r.paidBrk=-adj;paidBrk+=adj;noBrk.push({date:r.date,min:Math.round(adj*60)});}}
+  let paidBrk=0;const noBrk=[];const monthB=p.brkMin!==''&&p.brkMin!=null;const own=monthB||(stf.brkMin!==''&&stf.brkMin!=null);const ownMin=monthB?+p.brkMin:+stf.brkMin;const longDays=[];for(const r of rows){const w=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(w>0&&w+(+r.brk||0)/60>9)longDays.push(r.date);}for(const r of rows)r.paidBrk=0;if(pbd!=='none'||own)for(const r of rows){if((!own&&!isPaid(r))||r.brk==null||r.brk==='')continue;const worked=(+r.reg||0)+(+r.oth||0)+(+r.doff||0);if(worked<=0)continue;
+    const miss=Math.max(0,(own?ownMin:(+st.breakMin||0))-(+r.brk||0));if(miss>0){const adj=Math.min(miss/60,worked);r.paidBrk=-adj;paidBrk+=adj;noBrk.push({date:r.date,min:Math.round(adj*60)});}}
   paidBrk=r2(paidBrk);
   const dayH={};
   const work=(p.work||[]).filter(x=>x.date>=p.from&&x.date<=p.to);
@@ -323,7 +323,7 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {basic,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -407,6 +407,8 @@ function openPay(sid){
       </div>
       <div class="small muted">Value of one day: ${money(c.dayRate)} AED (salary ÷ ${S().divisor})</div></div>
     <div class="block"><div class="sec-h"><h3>Hours and extra hours</h3><span class="chip on">${c.worked} h · ${c.daysWorked} days</span></div>
+      ${c.longDays.length||(p.brkMin!==''&&p.brkMin!=null)?`<div class="notice"><b>More than 9 hours on ${c.longDays.length} day(s)</b> (${c.longDays.map(fmtD).join(', ')}). Choose the unpaid break to remove per day:
+        <div class="field" style="margin-top:6px"><select id="fBrk" ${dis}>${[['','Default ('+((s.brkMin!==''&&s.brkMin!=null)?s.brkMin:S().breakMin)+' min)'],['60','1 hour'],['120','2 hours'],['0','Only the break they took (tablet)']].map(([v,t])=>`<option value="${v}" ${String(p.brkMin??'')===v?'selected':''}>${t}</option>`).join('')}</select></div></div>`:''}
       ${c.paidBrk?`<div class="small"><b>${c.paidBrk} h</b> removed for break not taken / too short (${c.noBrk.length} day(s): ${c.noBrk.map(x=>fmtD(x.date)).join(', ')}). Breaks are not paid.</div>`:''}
       ${c.wk.length?`<div class="tablewrap"><table><thead><tr><th>Week</th><th>Hours</th><th>${S().extraMode==='day'?'':'Extra (> '+S().weeklyHours+' h)'}</th></tr></thead><tbody>${c.wk.map(w=>`<tr><td>${fmtD(w.from||w.start)}${(w.to||'')!==(w.from||w.start)?' – '+fmtD(w.to||addDays(w.start,6)):''}</td><td>${w.hours}</td><td>${S().extraMode==='day'?'':w.extra?`<b>${w.extra}</b>`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="small muted">No attendance hours for this period.</div>'}
       <div class="grid2"><div class="field"><label for="fExtra">Extra hours (auto: ${c.extraAuto} h)</label><input id="fExtra" type="number" step="0.25" placeholder="${c.extraAuto}" value="${p.extraOverride}" ${dis}></div>
@@ -460,7 +462,7 @@ function openPay(sid){
     sheet(s.name,body,foot,`${esc(s.position||'')} · ${esc(s.site||'')} · ${esc(monthLabel(MONTH))} · <span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`);
     wire(c);
   };
-  const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;};
+  const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;const fb=$('#fBrk');if(fb)p.brkMin=fb.value===''?'':+fb.value;};
   const pend=new Set();
   const pendingOk=()=>{if(!pend.size)return true;toast('You filled '+[...pend].join(' and ')+' but did not add it yet.');return false;};
   const persist=async st=>{keep();p.status=st;delete p.isNew;p.updated=new Date().toISOString();if(st==='approved')p.approvedAt=p.updated;await save('pay',p);};
@@ -482,7 +484,7 @@ function openPay(sid){
     sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];draw();$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-addx]').forEach(b=>b.onclick=()=>{keep();p.adds.splice(+b.dataset.addx,1);draw();});
-    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};
+    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
     const dT=$('#dType'),dA=$('#dAmt');
     if(dT){const dL=$('#dLvl'),dI=$('#dInfo');
       const amtFor=(t,i)=>{if(t.mode!=='levels')return dedAmount(t,c.dayRate);const v=t.levels[i];return (!v||v==='warning'||v==='term')?0:r2(+v*c.dayRate);};
