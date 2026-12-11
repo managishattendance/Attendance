@@ -137,6 +137,12 @@ ol.steps{margin:0;padding-left:1.2rem;display:grid;gap:6px}
 <div class="toast" id="toast" hidden></div>
 
 <script>
+window.__hrErr=function(m){try{var el=document.getElementById('main');if(el)el.innerHTML='<div style="padding:16px;border-radius:12px;background:#f6dde0;color:#1b211c">Error: '+String(m).replace(/</g,'&lt;')+'</div>';}catch(x){}};
+window.addEventListener('error',function(e){window.__hrErr((e.message||'script error')+' @'+(e.lineno||'?'));});
+window.addEventListener('unhandledrejection',function(e){window.__hrErr('promise: '+((e.reason&&e.reason.message)||e.reason));});
+setTimeout(function(){var m=document.getElementById('main');if(m&&m.querySelector('.loading')&&!document.getElementById('tabs').children.length)window.__hrErr('Still loading after 20 s. google.script.run='+!!(window.google&&google.script&&google.script.run)+' step='+(window.__hrStep||'none'));},20000);
+</script>
+<script>
 "use strict";
 /* ================= backend bridge ================= */
 const IS_GAS = !!(window.google && google.script && google.script.run);
@@ -210,9 +216,9 @@ async function remove(kind,id){D[kind]=D[kind].filter(x=>x.id!==id);await api('h
 
 /* ================= boot ================= */
 async function boot(){
-  $('#demoBadge').hidden=IS_GAS;
+  window.__hrStep='boot';$('#demoBadge').hidden=IS_GAS;
   try{
-    const res=JSON.parse(await api('hrLoad'));
+    window.__hrStep='hrLoad sent';const res=JSON.parse(await api('hrLoad'));window.__hrStep='hrLoad back';
     OWNER=res.owner;SS_URL=res.ssUrl;ATT_STAFF=res.attStaff||[];
     for(const it of res.items){if(it.kind==='settings')D.settings={...DEFAULT_SETTINGS,...it.data};else if(D[it.kind])D[it.kind].push(it.data);}
     const seed=[];
