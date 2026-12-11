@@ -561,7 +561,7 @@ function wireSharePdf(btnId,makeHtml,name,title){
   b.disabled=true;b.textContent='Preparing PDF…';
   domPdf(makeHtml(),name).then(f=>{file=f;b.disabled=false;b.textContent='📄 Send PDF (WhatsApp)';}).catch(e=>{b.disabled=false;b.textContent='Send PDF';toast('PDF failed: '+(e.message||e));});
   b.onclick=async()=>{if(!file)return;
-    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e&&e.name==='AbortError')return;}
     try{const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('PDF downloaded – share it from the Files app');}
     catch(e){toast('Sharing is not available here – use Save to Drive');}};
 }
