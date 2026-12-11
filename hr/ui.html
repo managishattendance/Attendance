@@ -405,18 +405,19 @@ function openPay(sid){
       ${c.wk.length?`<div class="tablewrap"><table><thead><tr><th>Week</th><th>Hours</th><th>Extra (> ${S().weeklyHours} h)</th></tr></thead><tbody>${c.wk.map(w=>`<tr><td>${fmtD(w.start)} – ${fmtD(addDays(w.start,6))}</td><td>${w.hours}</td><td>${w.extra?`<b>${w.extra}</b>`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="small muted">No attendance hours for this period.</div>'}
       <div class="grid2"><div class="field"><label for="fExtra">Extra hours (auto: ${c.extraAuto} h)</label><input id="fExtra" type="number" step="0.25" placeholder="${c.extraAuto}" value="${p.extraOverride}" ${dis}></div>
       <div class="kv" style="align-self:end"><span>${c.extraH} h × ${money(c.rate)} AED</span><b class="num">${money(c.extraPay)} AED</b></div></div></div>
-    <div class="block"><div class="sec-h"><h3>Hours worked outside the tablet (Dubai…)</h3><span class="chip ${c.work.length?'on':''}">${c.work.length} day(s) · ${c.workH} h</span></div>
+    <div class="block"><div class="sec-h"><h3>Hours worked outside the tablet (Dubai…)</h3><span class="chip ${c.work.length?'on':''}">${c.work.filter(w=>!w.off).length} day(s) worked · ${c.workH} h${c.work.some(w=>w.off)?' · '+c.work.filter(w=>w.off).length+' off':''}</span></div>
       ${c.work.length&&c.tabDays.length?`<div class="small"><b>Aljada (attendance tablet):</b> ${c.tabDays.length} day(s), ${r2(c.tabDays.reduce((a,x)=>a+x.h,0))} h · ${c.tabDays.map(x=>fmtD(x.date)).join(', ')}</div>`:''}
       <div class="small muted">Days worked where there is no attendance tablet. They are added to the hours, the 48 h/week extra hours and the days worked. An absence on the same day is removed automatically.</div>
-      ${c.work.map((w,i)=>`<div class="line"><div style="min-width:0"><b>${fmtDL(w.date)}</b> <span class="small muted">${esc(w.site||'')} · ${w.h} h${w.note?' · '+esc(w.note):''}</span></div><span></span>${!ro?`<button class="btn ghost sm" data-wkx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')}
+      ${c.work.map((w,i)=>`<div class="line"><div style="min-width:0"><b>${fmtDL(w.date)}</b> <span class="small muted">${esc(w.site||'')} · ${w.off?'<b>Day off</b>':w.h+' h'}${w.note?' · '+esc(w.note):''}</span></div><span></span>${!ro?`<button class="btn ghost sm" data-wkx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')}
       ${!ro?`<div class="grid2">
+        <div class="field"><label for="wkType">Type</label><select id="wkType"><option value="work">Worked days</option><option value="off">Day(s) off</option></select></div>
         <div class="field"><label for="wkFrom">From</label><input id="wkFrom" type="date" value="${p.from}" min="${p.from}" max="${p.to}"></div>
         <div class="field"><label for="wkTo">To (same day for one day)</label><input id="wkTo" type="date" value="${p.from}" min="${p.from}" max="${p.to}"></div>
         <div class="field"><label for="wkH">Hours per day</label><input id="wkH" type="number" step="0.25" value="9"></div>
         <div class="field"><label for="wkSite">Place</label><input id="wkSite" value="Cloud Kitchen Dubai"></div>
-        <div class="field"><label for="wkSkip">Skip day off</label><select id="wkSkip"><option value="">No day off</option>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></div>
+        <div class="field"><label for="wkSkip">Weekly day off in this period</label><select id="wkSkip"><option value="">No day off (works every day)</option>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></div>
         <div class="field"><label for="wkNote">Note</label><input id="wkNote" placeholder="optional"></div></div>
-        <button class="btn sm" id="wkAdd">+ Add worked days</button>`:''}</div>
+        <button class="btn sm" id="wkAdd">+ Add</button>`:''}</div>
     <div class="block"><div class="sec-h"><h3>Absences</h3><span class="chip ${c.absDed.length?'bad':''}">${c.absDed.length} day(s) deducted</span></div>
       ${p.abs.map((a,i)=>`<div class="line"><div><b>${fmtDL(a.date)}</b> <span class="small muted">${a.src==='auto'?'from attendance':'added by hand'}${a.note?' · '+esc(a.note):''}</span></div><label class="small"><input type="checkbox" data-absd="${i}" ${a.deduct?'checked':''} ${dis}> deduct</label>${!ro?`<button class="btn ghost sm" data-absx="${i}" aria-label="Delete">✕</button>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No absences.</div>'}
       ${!ro?`<div class="row-btns"><input type="date" id="absDate" class="btn sm" style="font-weight:500" value="${p.from}" min="${p.from}" max="${p.to}"><input id="absNote" class="btn sm" style="font-weight:500;flex:1;min-width:140px" placeholder="Note (e.g. sick, permission)"><button class="btn sm" id="absAdd">+ Add an absence</button></div>`:''}
@@ -460,14 +461,15 @@ function openPay(sid){
   const wire=c=>{
     const sb=$('.sheet-b');
     const mark=(ids,key)=>ids.forEach(id=>{const el=$('#'+id);if(el){el.addEventListener('input',()=>pend.add(key));el.addEventListener('change',()=>pend.add(key));}});
-    pend.clear();mark(['absDate','absNote'],'an absence (tap + Add an absence)');mark(['dType','dLvl','dAmt','dDate','dNote'],'a deduction (tap + Add deduction)');mark(['aLabel','aAmt'],'an addition (tap + Add)');mark(['wkTo','wkNote'],'worked days (tap + Add worked days)');
+    pend.clear();mark(['absDate','absNote'],'an absence (tap + Add an absence)');mark(['dType','dLvl','dAmt','dDate','dNote'],'a deduction (tap + Add deduction)');mark(['aLabel','aAmt'],'an addition (tap + Add)');mark(['wkTo','wkNote'],'days for Dubai (tap + Add)');
     sb.querySelectorAll('input:not([type=checkbox]),textarea').forEach(i=>{if(['fBasic','fExtra'].includes(i.id))i.onchange=()=>{keep();draw();};});
     sb.querySelectorAll('[data-absd]').forEach(cb=>cb.onchange=()=>{keep();p.abs[+cb.dataset.absd].deduct=cb.checked;draw();});
     sb.querySelectorAll('[data-absx]').forEach(b=>b.onclick=()=>{keep();const a=p.abs.splice(+b.dataset.absx,1)[0];if(a&&a.src==='auto'){p.absIgnored=[...(p.absIgnored||[]),a.date];}draw();});
     sb.querySelectorAll('[data-wkx]').forEach(b=>b.onclick=()=>{keep();p.work.splice(+b.dataset.wkx,1);draw();});
     const wa=$('#wkAdd');if(wa)wa.onclick=()=>{keep();const f=$('#wkFrom').value,t=$('#wkTo').value||f,h=+$('#wkH').value,site=$('#wkSite').value.trim(),note=$('#wkNote').value.trim(),skip=$('#wkSkip').value;
-      if(!f||!(h>0))return toast('Enter the dates and hours');if(t<f)return toast('"To" must be after "From"');p.work=p.work||[];let n=0;
-      for(let d=f;d<=t;d=addDays(d,1)){if(skip!==''&&new Date(d+'T12:00').getDay()===+skip)continue;if(p.work.some(w=>w.date===d))continue;p.work.push({date:d,h:r2(h),site,note});n++;
+      const isOff=$('#wkType').value==='off';
+      if(!f||(!isOff&&!(h>0)))return toast('Enter the dates and hours');if(t<f)return toast('"To" must be after "From"');p.work=p.work||[];let n=0;
+      for(let d=f;d<=t;d=addDays(d,1)){const off=isOff||(skip!==''&&new Date(d+'T12:00').getDay()===+skip);if(p.work.some(w=>w.date===d))continue;p.work.push(off?{date:d,h:0,off:true,site,note}:{date:d,h:r2(h),site,note});n++;
         const ai=p.abs.findIndex(a=>a.date===d);if(ai>=0){if(p.abs[ai].src==='auto')p.absIgnored=[...(p.absIgnored||[]),d];p.abs.splice(ai,1);}}
       p.work.sort((a,b)=>a.date.localeCompare(b.date));toast(n+' day(s) added');draw();};
     sb.querySelectorAll('[data-dedx]').forEach(b=>b.onclick=()=>{keep();p.deds.splice(+b.dataset.dedx,1);draw();});
@@ -531,8 +533,9 @@ function attSummary(p,c){
   return `<table><tr><th colspan="2">Attendance this month</th></tr>
     ${ab.length?row(`Absences (${ab.length})`,ab.map(a=>fmtD(a.date)+(a.note?' – '+esc(a.note):'')+(a.deduct?'':' (not deducted)')).join(', ')):''}
     ${la.length||ld.length?row(`Late arrivals (${la.length+ld.length})`,[...la.map(l=>fmtD(l.date)+' ('+l.min+' min)'),...ld.map(l=>fmtD(l.date))].join(', ')):''}
-    ${td.length&&wk.length?row(`Worked at Aljada (${td.length} day(s), ${r2(td.reduce((a,x)=>a+x.h,0))} h)`,td.map(x=>fmtD(x.date)).join(', ')):''}
-    ${wk.length?(()=>{const by={};wk.forEach(w=>{const k=w.site||'Other site';(by[k]=by[k]||[]).push(w);});return Object.entries(by).map(([k,l])=>row(`Worked at ${esc(k)} (${l.length} day(s), ${r2(l.reduce((a,x)=>a+(+x.h||0),0))} h)`,l.map(w=>fmtD(w.date)).join(', '))).join('');})():''}
+    ${td.length&&wk.some(w=>!w.off)?row(`Worked at Aljada (${td.length} day(s), ${r2(td.reduce((a,x)=>a+x.h,0))} h)`,td.map(x=>fmtD(x.date)).join(', ')):''}
+    ${wk.some(w=>w.off)?row(`Days off (${wk.filter(w=>w.off).length})`,wk.filter(w=>w.off).map(w=>fmtD(w.date)).join(', ')):''}
+    ${wk.some(w=>!w.off)?(()=>{const by={};wk.filter(w=>!w.off).forEach(w=>{const k=w.site||'Other site';(by[k]=by[k]||[]).push(w);});return Object.entries(by).map(([k,l])=>row(`Worked at ${esc(k)} (${l.length} day(s), ${r2(l.reduce((a,x)=>a+(+x.h||0),0))} h)`,l.map(w=>fmtD(w.date)).join(', '))).join('');})():''}
     ${ea.length?row(`Left early (${ea.length})`,ea.map(l=>fmtD(l.date)+' ('+l.min+' min)').join(', ')):''}</table>`;
 }
 function slipText(sid){
