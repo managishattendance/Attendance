@@ -433,12 +433,12 @@ function slipHTML(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
   const ded=[...p.abs.filter(a=>a.deduct).map(a=>[fmtDL(a.date),'Absence'+(a.note?' – '+a.note:''),c.dayRate]),...(c.lateAmt?[['','Repeated lateness ('+c.lates.length+' late arrivals: '+c.lates.map(l=>fmtD(l.date)).join(', ')+')',c.lateAmt]]:[]),...p.deds.map(d=>[fmtDL(d.date),d.name+(d.note?' – '+d.note:''),d.amount])];
   return `<div class="slip">
-   <table style="margin:0"><tr><td style="border:0;padding:0"><h1>${esc(S().company)}</h1><div style="color:#5d6760">Payslip · ${esc(monthLabel(p.month))}</div></td><td class="r" style="border:0;padding:0;color:#5d6760">${fmtDL(p.from)} – ${fmtDL(p.to)}</td></tr></table>
+   <table style="margin:0"><tr><td style="border:0;padding:0"><h1>${esc(S().company)}</h1><div style="color:#5d6760">Payslip · ${esc(monthLabel(p.month))}</div></td><td class="r" style="border:0;padding:0"></td></tr></table>
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${s.attId?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
     ${c.allow?`<tr><td>Allowances</td><td class="r">${money(c.allow)}</td></tr>`:''}
-    ${c.extraH?`<tr><td>Extra hours: ${c.extraH} h × ${money(c.rate)} AED${(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
+    ${c.extraH?`<tr><td>Extra hours (${c.extraH} h)${(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
     ${p.adds.map(a=>`<tr><td>${esc(a.label)}</td><td class="r">${money(a.amount)}</td></tr>`).join('')}
     <tr><td><b>Gross</b></td><td class="r"><b>${money(c.gross)}</b></td></tr></table>
    <table><tr><th>Deductions</th><th class="r">AED</th></tr>
@@ -452,7 +452,7 @@ function slipText(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
   const L=[`*${S().company} – Payslip ${monthLabel(p.month)}*`,`Name: ${s.name}`,`Position: ${s.position||''}`,'',`Basic salary: ${money(c.basic)} AED`];
   if(c.allow)L.push(`Allowances: ${money(c.allow)} AED`);
-  if(c.extraH)L.push(`Extra hours: ${c.extraH} h × ${money(c.rate)} = ${money(c.extraPay)} AED`);
+  if(c.extraH)L.push(`Extra hours (${c.extraH} h): ${money(c.extraPay)} AED`);
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
   if(ab.length||c.lateAmt||p.deds.length){L.push('','*Deductions*');ab.forEach(a=>L.push(`- ${fmtD(a.date)}: Absence${a.note?' ('+a.note+')':''} – ${money(c.dayRate)} AED`));if(c.lateAmt)L.push(`- Repeated lateness (${c.lates.length}x): ${money(c.lateAmt)} AED`);p.deds.forEach(d=>L.push(`- ${fmtD(d.date)}: ${d.name}${d.note?' ('+d.note+')':''} – ${money(d.amount)} AED`));}
