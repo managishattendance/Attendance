@@ -438,7 +438,7 @@ function slipHTML(sid){
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
     ${c.allow?`<tr><td>Allowances</td><td class="r">${money(c.allow)}</td></tr>`:''}
-    ${c.extraH?`<tr><td>Extra hours: ${c.extraH} h × ${money(c.rate)} AED${c.wk?.filter?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
+    ${c.extraH?`<tr><td>Extra hours: ${c.extraH} h × ${money(c.rate)} AED${(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>'week of '+fmtD(w.start)+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
     ${p.adds.map(a=>`<tr><td>${esc(a.label)}</td><td class="r">${money(a.amount)}</td></tr>`).join('')}
     <tr><td><b>Gross</b></td><td class="r"><b>${money(c.gross)}</b></td></tr></table>
    <table><tr><th>Deductions</th><th class="r">AED</th></tr>
