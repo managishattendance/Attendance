@@ -222,6 +222,9 @@ const money=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US',{minimumFrac
 const r2=n=>Math.round((+n||0)*100)/100;
 function defaultMonth(){const d=new Date();if(d.getDate()<=10)d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function monthRange(m){const [y,mo]=m.split('-').map(Number);const last=new Date(y,mo,0).getDate();return {from:m+'-01',to:m+'-'+pad(last)};}
+const NOTES_GOOD=['Great work this month, thank you! 🌟','Thank you for your hard work 👏','Excellent job, keep it up! 💪','We are proud of you, thank you! 🙏','Thank you for your dedication ⭐'];
+const NOTES_DED=['Good work, you can do better next month. We believe in you 💪','Good effort! Next month will be even better, we believe in you 🌟','Thank you for your work. Let\'s aim higher next month, we believe in you 🙏','Keep going, you can do better next month 👍'];
+function noteIdeas(hasDed){return hasDed?[...NOTES_DED,...NOTES_GOOD.slice(0,2)]:[...NOTES_GOOD,...NOTES_DED.slice(0,1)];}
 function periodLabel(p){const a=new Date(p.from+'T12:00'),b=new Date(p.to+'T12:00');return a.getDate()+' '+a.toLocaleDateString('en-GB',{month:'long'})+' – '+b.getDate()+' '+b.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function monthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,15).toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000);}
@@ -449,7 +452,8 @@ function openPay(sid){
     <div class="block"><div class="sec-h"><h3>Additions (bonus, refund…)</h3><span class="num">+ ${money(c.addSum)} AED</span></div>
       ${p.adds.map((d,i)=>`<div class="line"><b>${esc(d.label)}</b><span class="num">+ ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-adde="${i}">Edit</button><button class="btn ghost sm" data-addx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No additions.</div>'}
       ${!ro?`<div class="row-btns"><input id="aLabel" class="btn sm" style="font-weight:500;flex:1;min-width:140px" placeholder="Label"><input id="aAmt" type="number" step="0.01" class="btn sm" style="font-weight:500;width:120px" placeholder="AED"><button class="btn sm" id="aAdd">+ Add</button></div>`:''}</div>
-    <div class="block"><h3>Note for the staff</h3><div class="field"><textarea id="fNote" ${dis} placeholder="Message shown on the payslip">${esc(p.note)}</textarea></div></div>
+    <div class="block"><h3>Note for the staff</h3><div class="field"><textarea id="fNote" ${dis} placeholder="Message shown on the payslip">${esc(p.note)}</textarea></div>
+      ${ro?'':`<div class="small muted" style="margin:2px 0 6px">Tap a suggestion:</div><div style="display:flex;flex-wrap:wrap;gap:6px">${noteIdeas((p.deds||[]).length>0||(p.abs||[]).some(a=>a.deduct!==false)).map((t,i)=>`<button class="btn sm" data-note="${i}">${esc(t)}</button>`).join('')}</div>`}</div>
     <div class="block">
       <div class="kv"><span>Basic salary</span><span class="num">${money(c.basic)}</span></div>
       <div class="kv"><span>Extra hours (${c.extraH} h)</span><span class="num">${money(c.extraPay)}</span></div>
@@ -485,7 +489,7 @@ function openPay(sid){
     sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];draw();$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-addx]').forEach(b=>b.onclick=()=>{keep();p.adds.splice(+b.dataset.addx,1);draw();});
-    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
+    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};sb.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{keep();const hd=(p.deds||[]).length>0||(p.abs||[]).some(a=>a.deduct!==false);$('#fNote').value=noteIdeas(hd)[+b.dataset.note];keep();});const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
     const dT=$('#dType'),dA=$('#dAmt');
     if(dT){const dL=$('#dLvl'),dI=$('#dInfo');
       const amtFor=(t,i)=>{if(t.mode!=='levels')return dedAmount(t,c.dayRate);const v=t.levels[i];return (!v||v==='warning'||v==='term')?0:r2(+v*c.dayRate);};
