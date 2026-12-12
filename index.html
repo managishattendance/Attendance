@@ -1267,6 +1267,27 @@ function seedKitchen(){
     else S.staff.push({id:uid(),name:seed.name,role:seed.role,dept:'Kitchen',section:seed.role,site:'Both',breakMode:'free',schedules:sch,faces:[],active:true,since:todayKey()});
   }
 }
+/* FOH roster from 12 Dec 2026 (sent by Lydia). 0=Sun ... 6=Sat */
+const FOH_1212_FROM='2026-12-12';
+const d2=(a,b,c,d)=>({off:false,start:a,end:b,b1s:'',b1e:'',b2s:'',b2e:'',s2:c,e2:d});
+const FOH_1212=[
+  {name:'Lyne',match:['lyne'],days:{1:OFF,2:dd('07:00','19:00','13:45','14:45','17:00','18:00'),3:dd('07:00','19:00','13:45','14:45','17:00','18:00'),4:dd('07:00','19:00','13:45','14:45','17:00','18:00'),5:dd('07:00','19:00','13:45','14:45','17:00','18:00'),6:dd('07:00','19:00','13:45','14:45','17:00','18:00'),0:dd('07:00','19:00','13:45','14:45','17:00','18:00')}},
+  {name:'Susane',match:['susane','susana'],days:{1:dd('07:00','16:00','13:00','14:00'),2:OFF,3:dd('07:00','16:00','13:00','14:00'),4:dd('07:00','16:00','13:00','14:00'),5:dd('07:00','16:00','13:00','14:00'),6:dd('07:00','16:00','13:00','14:00'),0:dd('07:00','16:00','13:00','14:00')}},
+  {name:'Ems',match:['ems','ms'],days:{1:dd('07:00','16:00','14:00','15:00'),2:dd('16:00','01:00','19:00','20:00'),3:OFF,4:dd('07:00','16:00','14:00','15:00'),5:dd('07:00','16:00','14:00','15:00'),6:dd('07:00','16:00','14:00','15:00'),0:dd('07:00','16:00','14:00','15:00')}},
+  {name:'Jesus',match:['jesus'],days:{1:dd('07:00','16:00','12:00','13:00'),2:dd('07:00','16:00','12:00','13:00'),3:dd('07:00','16:00','12:00','13:00'),4:dd('07:00','16:00','12:00','13:00'),5:OFF,6:dd('07:00','16:00','12:00','13:00'),0:dd('07:00','16:00','12:00','13:00')}},
+  {name:'Hyriane',match:['hyriane','heriane','hariane'],days:{1:dd('16:00','01:00','19:00','20:00'),2:dd('16:00','01:00','19:00','20:00'),3:dd('16:00','01:00','19:00','20:00'),4:dd('16:00','01:00','19:00','20:00'),5:dd('16:00','01:00','19:00','20:00'),6:dd('16:00','01:00','19:00','20:00'),0:OFF}},
+  {name:'Ano',match:['ano'],days:{1:OFF,2:d2('09:00','13:00','19:00','23:00'),3:d2('09:00','13:00','19:00','23:00'),4:d2('09:00','13:00','19:00','23:00'),5:d2('09:00','13:00','19:00','23:00'),6:d2('09:00','13:00','19:00','23:00'),0:d2('09:00','13:00','19:00','23:00')}},
+  {name:'Katy',match:['katy'],days:{1:dd('16:00','01:00','18:00','19:00'),2:OFF,3:dd('16:00','01:00','18:00','19:00'),4:dd('16:00','01:00','18:00','19:00'),5:dd('16:00','01:00','18:00','19:00'),6:dd('16:00','01:00','18:00','19:00'),0:dd('16:00','01:00','18:00','19:00')}},
+  {name:'Soujoud',match:['soujoud','sujoud','soujood'],days:{1:dd('16:00','01:00','20:00','21:00'),2:dd('16:00','01:00','20:00','21:00'),3:OFF,4:dd('16:00','01:00','20:00','21:00'),5:dd('16:00','01:00','20:00','21:00'),6:dd('16:00','01:00','20:00','21:00'),0:dd('16:00','01:00','20:00','21:00')}}
+];
+function seedFOH1212(){
+  for(const seed of FOH_1212){
+    const days=JSON.parse(JSON.stringify(seed.days));for(const k in days)if(!days[k].off){days[k].s2=days[k].s2||'';days[k].e2=days[k].e2||'';}
+    const ex=S.staff.find(s=>seed.match.includes((s.name||'').trim().toLowerCase()));
+    if(ex){ex.schedules=(ex.schedules||[]).filter(x=>x.from!==FOH_1212_FROM);ex.schedules.push({from:FOH_1212_FROM,days});ex.schedules.sort((a,b)=>a.from.localeCompare(b.from));if(ex.breakMode==='free')delete ex.breakMode;ex.dept='FOH';ex.site='Aljada';ex.active=true;}
+    else S.staff.push({id:uid(),name:seed.name,role:'FOH',dept:'FOH',section:'',site:'Aljada',schedules:[{from:FOH_1212_FROM,days}],faces:[],active:true,since:FOH_1212_FROM});
+  }
+}
 function seedFOH(){
   for(const seed of FOH_SEED){
     const ex=S.staff.find(s=>seed.match.includes(s.name.trim().toLowerCase()));
@@ -1330,6 +1351,7 @@ async function boot(){
     migrate();
     if(!(await DB.get('seeded_foh_v2'))){seedFOH();await DB.set('seeded_foh_v2',true);}
     if(!(await DB.get('seeded_kitchen_v1'))){seedKitchen();await DB.set('seeded_kitchen_v1',true);if(S.settings.sheetUrl)S.sync.staff=true;}
+    if(!(await DB.get('seeded_foh_20261212'))){seedFOH1212();await DB.set('seeded_foh_20261212',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     await save.staff();await save.shifts();await save.settings();
   }catch(e){toast('Storage is blocked in this browser. Data will not be kept.');}
   try{navigator.storage?.persist?.();}catch(e){}
