@@ -225,6 +225,12 @@ function monthRange(m){const [y,mo]=m.split('-').map(Number);const last=new Date
 const NOTES_GOOD=['Great work this month, thank you! 🌟','Thank you for your hard work 👏','Excellent job, keep it up! 💪','We are proud of you, thank you! 🙏','Thank you for your dedication ⭐'];
 const NOTES_DED=['Good work, you can do better next month. We believe in you 💪','Good effort! Next month will be even better, we believe in you 🌟','Thank you for your work. Let\'s aim higher next month, we believe in you 🙏','Keep going, you can do better next month 👍'];
 function noteIdeas(hasDed){return hasDed?[...NOTES_DED,...NOTES_GOOD.slice(0,2)]:[...NOTES_GOOD,...NOTES_DED.slice(0,1)];}
+const PAYMODES=[['','Not paid yet'],['all','All amount'],['basic','Basic salary (extra hours pending)'],['extra','Extra hours (basic salary pending)']];
+function payParts(p,c){const ex=Math.min(c.extraPay||0,Math.max(0,c.net));const ba=r2(c.net-ex);const m=p.payMode||'';
+  if(m==='all')return {paid:c.net,pending:0,label:'',m};
+  if(m==='basic')return {paid:ba,pending:r2(ex),label:ex>0?'Extra hours amount pending':'',m};
+  if(m==='extra')return {paid:r2(ex),pending:ba,label:'Basic salary amount pending',m};
+  return {paid:0,pending:c.net,label:'',m};}
 function periodLabel(p){const a=new Date(p.from+'T12:00'),b=new Date(p.to+'T12:00');return a.getDate()+' '+a.toLocaleDateString('en-GB',{month:'long'})+' – '+b.getDate()+' '+b.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function monthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,15).toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000);}
@@ -378,10 +384,10 @@ async function vPay(){
       <div class="stat"><span class="eyebrow">Total net salaries</span><b>${money(tot)}</b><span class="small muted">AED${totAl?` · allowances ${money(totAl)} AED (separate)`:''}</span></div>
       <div class="stat"><span class="eyebrow">Drafts</span><b>${items.filter(x=>x.p.status==='draft').length}</b></div>
       <div class="stat"><span class="eyebrow">Approved</span><b>${nAppr}</b></div>
-      <div class="stat"><span class="eyebrow">Paid</span><b>${items.filter(x=>x.p.status==='final').length}</b></div>
+      <div class="stat"><span class="eyebrow">Paid</span><b>${items.filter(x=>x.p.status==='final').length}</b>${(()=>{const pd=items.reduce((a,x)=>a+(x.p.payMode?payParts(x.p,x.c).pending:0),0);return pd>0?`<span class="small" style="color:#e0a33a">Pending ${money(pd)} AED</span>`:'';})()}</div>
     </div>
     <div class="row-btns"><button class="btn primary" id="pAll" ${nAppr?'':'disabled'}>Run payroll for approved (${nAppr})</button><button class="btn" id="pExport">Export to Google Sheet</button></div>
-    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}${alwFor(s.id,MONTH).length?` · allowance ${money(alwFor(s.id,MONTH).reduce((a,x)=>a+(+x.amount||0),0))}`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span><span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
+    <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}${alwFor(s.id,MONTH).length?` · allowance ${money(alwFor(s.id,MONTH).reduce((a,x)=>a+(+x.amount||0),0))}`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span>${p.payMode&&payParts(p,c).pending>0?`<span class="chip warn">Pending ${money(payParts(p,c).pending)}</span>`:''}<span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
   $('#main').querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>openPay(b.dataset.sid));
   $('#pAll').onclick=async()=>{const ap=items.filter(x=>x.p.status==='approved');for(const x of ap)await finalize(x.p);toast(ap.length+' payroll(s) done');vPay();};
   $('#pExport').onclick=async()=>{
@@ -460,7 +466,11 @@ function openPay(sid){
       <div class="kv"><span>Additions</span><span class="num">${money(c.addSum)}</span></div>
       <div class="kv total"><span>Gross</span><span class="num">${money(c.gross)}</span></div>
       <div class="kv"><span>Total deductions</span><span class="num">− ${money(c.dedTotal)}</span></div></div>
-    <div class="net"><span>Net salary</span><b class="num">${money(c.net)} AED</b></div>`;
+    <div class="net"><span>Net salary</span><b class="num">${money(c.net)} AED</b></div>
+    ${(()=>{const pp=payParts(p,c);return `<div class="block"><div class="sec-h"><h3>Payment</h3>${pp.m&&pp.pending>0?`<span class="chip warn">Pending ${money(pp.pending)} AED</span>`:pp.m==='all'?'<span class="chip on">Fully paid</span>':''}</div>
+      <div class="field"><label for="fPayMode">What was paid?</label><select id="fPayMode">${PAYMODES.map(([v,t])=>`<option value="${v}" ${(p.payMode||'')===v?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${pp.m?`<div class="kv"><span>Paid</span><span class="num">${money(pp.paid)} AED</span></div><div class="kv"><span>Pending</span><span class="num">${money(pp.pending)} AED</span></div>`:''}
+      <div class="small muted">Amounts are shown only here. The payslip only says what is pending (e.g. "Extra hours amount pending").</div></div>`;})()}`;
     const foot=p.status==='draft'?`<button class="btn" id="bSave">Save</button><button class="btn primary" id="bAppr">Approve</button>`
       :p.status==='approved'?`<button class="btn" id="bEdit">Edit</button><button class="btn primary" id="bFinal">Run payroll</button>`
       :`<button class="btn" id="bReopen">Reopen</button><button class="btn primary" id="bSlip">View payslip</button>`;
@@ -489,7 +499,7 @@ function openPay(sid){
     sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];draw();$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-addx]').forEach(b=>b.onclick=()=>{keep();p.adds.splice(+b.dataset.addx,1);draw();});
-    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};sb.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{keep();const hd=(p.deds||[]).length>0||(p.abs||[]).some(a=>a.deduct!==false);$('#fNote').value=noteIdeas(hd)[+b.dataset.note];keep();});const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
+    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const pm=$('#fPayMode');if(pm)pm.onchange=async()=>{keep();p.payMode=pm.value;p.payUpdated=new Date().toISOString();delete p.isNew;await save('pay',p);toast('Payment saved');draw();if($('#pMonth'))vPay();};sb.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{keep();const hd=(p.deds||[]).length>0||(p.abs||[]).some(a=>a.deduct!==false);$('#fNote').value=noteIdeas(hd)[+b.dataset.note];keep();});const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
     const dT=$('#dType'),dA=$('#dAmt');
     if(dT){const dL=$('#dLvl'),dI=$('#dInfo');
       const amtFor=(t,i)=>{if(t.mode!=='levels')return dedAmount(t,c.dayRate);const v=t.levels[i];return (!v||v==='warning'||v==='term')?0:r2(+v*c.dayRate);};
@@ -533,7 +543,7 @@ function slipHTML(sid){
    <table><tr><th>Deductions</th><th class="r">AED</th></tr>
     ${ded.map(d=>`<tr><td>${d[0]?d[0]+' · ':''}${esc(d[1])}</td><td class="r">− ${money(d[2])}</td></tr>`).join('')||'<tr><td>No deductions</td><td class="r">0.00</td></tr>'}
     <tr><td><b>Total deductions</b></td><td class="r"><b>− ${money(c.dedTotal)}</b></td></tr></table>
-   <table><tr><td style="font-size:16px"><b>Net salary</b></td><td class="r" style="font-size:18px"><b>${money(c.net)} AED</b></td></tr></table>
+   <table><tr><td style="font-size:16px"><b>Net salary</b></td><td class="r" style="font-size:18px"><b>${money(c.net)} AED</b></td></tr>${payParts(p,c).label?`<tr><td colspan="2" style="color:#a3283a"><b>${payParts(p,c).label}</b></td></tr>`:''}</table>
    ${p.note?`<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>`:''}
    ${p.status==='final'?sigBlock(s,p.sig,'I confirm I received my salary for '+monthLabel(p.month)+'.'):''}
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;
@@ -558,7 +568,7 @@ function slipText(sid){
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
   if(ab.length||c.lateAmt||p.deds.length||(c.adv||[]).length){L.push('','*Deductions*');(c.adv||[]).forEach(l=>L.push(`- ${l.label}: ${money(l.amount)} AED`));ab.forEach(a=>L.push(`- ${fmtD(a.date)}: Absence${a.note?' ('+a.note+')':''} – ${money(c.dayRate)} AED`));if(c.lateAmt)L.push(`- Repeated lateness (${c.lates.length}x): ${money(c.lateAmt)} AED`);p.deds.forEach(d=>L.push(`- ${fmtD(d.date)}: ${d.name}${d.note?' ('+d.note+')':''} – ${money(d.amount)} AED`));}
-  L.push('',`*Net salary: ${money(c.net)} AED*`);if(p.note)L.push('',`Note: ${p.note}`);
+  L.push('',`*Net salary: ${money(c.net)} AED*`);if(payParts(p,c).label)L.push(payParts(p,c).label);if(p.note)L.push('',`Note: ${p.note}`);
   return L.join('\n');
 }
 function openSlip(sid){
