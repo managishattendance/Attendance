@@ -1351,6 +1351,7 @@ async function boot(){
     migrate();
     if(!(await DB.get('seeded_foh_v2'))){seedFOH();await DB.set('seeded_foh_v2',true);}
     if(!(await DB.get('seeded_kitchen_v1'))){seedKitchen();await DB.set('seeded_kitchen_v1',true);if(S.settings.sheetUrl)S.sync.staff=true;}
+    if(!(await DB.get('inactive_feli_sheryl'))){for(const st of S.staff)if(['filizabith','filizabeth','feli','sheryl'].includes((st.name||'').trim().toLowerCase()))st.active=false;await DB.set('inactive_feli_sheryl',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     if(!(await DB.get('seeded_foh_20261212'))){seedFOH1212();await DB.set('seeded_foh_20261212',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     await save.staff();await save.shifts();await save.settings();
   }catch(e){toast('Storage is blocked in this browser. Data will not be kept.');}
