@@ -541,7 +541,7 @@ function slipHTML(sid){
    ${attSummary(p,c)}
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
     <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
-    ${c.extraH?`<tr><td>Extra hours (${c.extraH} h)${S().extraMode!=='day'&&(c.wk||[]).some(w=>w.extra)&&p.extraOverride===''?` <span style="color:#5d6760">(${c.wk.filter(w=>w.extra).map(w=>fmtD(w.from||w.start)+(w.to&&w.to!==w.from?'–'+fmtD(w.to):'')+': '+w.extra+' h').join('; ')})</span>`:''}</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
+    ${c.extraH?`<tr><td>Extra hours</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
     ${p.adds.map(a=>`<tr><td>${esc(a.label)}</td><td class="r">${money(a.amount)}</td></tr>`).join('')}
     <tr><td><b>Gross</b></td><td class="r"><b>${money(c.gross)}</b></td></tr></table>
    <table><tr><th>Deductions</th><th class="r">AED</th></tr>
@@ -568,7 +568,7 @@ function attSummary(p,c){
 function slipText(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
   const L=[`*${S().company} – Payslip ${periodLabel(p)}*`,`Name: ${s.name}`,`Position: ${s.position||''}`,'',`Basic salary: ${money(c.basic)} AED`];
-  if(c.extraH)L.push(`Extra hours (${c.extraH} h): ${money(c.extraPay)} AED`);
+  if(c.extraH)L.push(`Extra hours: ${money(c.extraPay)} AED`);
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
   if(ab.length||c.lateAmt||p.deds.length||(c.adv||[]).length){L.push('','*Deductions*');(c.adv||[]).forEach(l=>L.push(`- ${l.label}: ${money(l.amount)} AED`));ab.forEach(a=>L.push(`- ${fmtD(a.date)}: Absence${a.note?' ('+a.note+')':''} – ${money(c.dayRate)} AED`));if(c.lateAmt)L.push(`- Repeated lateness (${c.lates.length}x): ${money(c.lateAmt)} AED`);p.deds.forEach(d=>L.push(`- ${fmtD(d.date)}: ${d.name}${d.note?' ('+d.note+')':''} – ${money(d.amount)} AED`));}
