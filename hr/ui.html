@@ -265,7 +265,10 @@ async function boot(){
     const seed=[];
     if(!D.dtype.length){D.dtype=SEED_DTYPES.map(x=>({...x}));D.dtype.forEach(x=>seed.push({kind:'dtype',id:x.id,data:x}));}
     for(const r of REG_TYPES)if(!D.dtype.some(t=>t.id===r.id)&&!(D.settings.regRemoved||[]).includes(r.id)){const x={...r};D.dtype.push(x);seed.push({kind:'dtype',id:x.id,data:x});}
-    if(!D.settings.seedBreakage){if(!D.dtype.some(t=>/^breakage$/i.test(t.name))){const x={id:'dtBreakage',name:'Breakage',mode:'fixed',value:0,disc:false};D.dtype.push(x);seed.push({kind:'dtype',id:x.id,data:x});}D.settings.seedBreakage=true;seed.push({kind:'settings',id:'main',data:D.settings});}
+    {const EXTRA=[{id:'dtBreakage',name:'Breakage',mode:'fixed',value:0,disc:false},{id:'dtNotProc',name:'Not Complying with Procedures',mode:'fixed',value:0,disc:true}];
+     const done=D.settings.seededTypes||(D.settings.seedBreakage?['dtBreakage']:[]);let ch=false;
+     for(const x0 of EXTRA){if(done.includes(x0.id))continue;if(!D.dtype.some(t=>t.name.toLowerCase()===x0.name.toLowerCase())){const x={...x0};D.dtype.push(x);seed.push({kind:'dtype',id:x.id,data:x});}done.push(x0.id);ch=true;}
+     if(ch){D.settings.seededTypes=done;seed.push({kind:'settings',id:'main',data:D.settings});}}
     D.dtype.sort((a,b)=>(b.reg?1:0)-(a.reg?1:0));
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
