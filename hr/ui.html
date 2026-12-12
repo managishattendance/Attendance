@@ -222,6 +222,7 @@ const money=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US',{minimumFrac
 const r2=n=>Math.round((+n||0)*100)/100;
 function defaultMonth(){const d=new Date();if(d.getDate()<=10)d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function monthRange(m){const [y,mo]=m.split('-').map(Number);const last=new Date(y,mo,0).getDate();return {from:m+'-01',to:m+'-'+pad(last)};}
+function periodLabel(p){const a=new Date(p.from+'T12:00'),b=new Date(p.to+'T12:00');return a.getDate()+' '+a.toLocaleDateString('en-GB',{month:'long'})+' – '+b.getDate()+' '+b.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function monthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,15).toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000);}
 const S=()=>D.settings;
@@ -459,7 +460,7 @@ function openPay(sid){
     const foot=p.status==='draft'?`<button class="btn" id="bSave">Save</button><button class="btn primary" id="bAppr">Approve</button>`
       :p.status==='approved'?`<button class="btn" id="bEdit">Edit</button><button class="btn primary" id="bFinal">Run payroll</button>`
       :`<button class="btn" id="bReopen">Reopen</button><button class="btn primary" id="bSlip">View payslip</button>`;
-    sheet(s.name,body,foot,`${esc(s.position||'')} · ${esc(s.site||'')} · ${esc(monthLabel(MONTH))} · <span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`);
+    sheet(s.name,body,foot,`${esc(s.position||'')} · ${esc(s.site||'')} · ${esc(periodLabel(p))} · <span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`);
     wire(c);
   };
   const keep=()=>{if(ro)return;const v=id=>$('#'+id)?.value;p.basic=+v('fBasic')||0;p.extraOverride=v('fExtra')??'';p.note=v('fNote')??'';const la=$('#lateApply');if(la)p.lateApply=la.checked;const fb=$('#fBrk');if(fb)p.brkMin=fb.value===''?'':+fb.value;};
@@ -517,7 +518,7 @@ function slipHTML(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
   const ded=[...p.abs.filter(a=>a.deduct).map(a=>[fmtDL(a.date),'Absence'+(a.note?' – '+a.note:''),c.dayRate]),...(c.lateAmt?[['','Repeated lateness ('+c.lates.length+' late arrivals: '+c.lates.map(l=>fmtD(l.date)).join(', ')+')',c.lateAmt]]:[]),...(c.adv||[]).map(l=>['',l.label,l.amount]),...p.deds.map(d=>[fmtDL(d.date),d.name+(d.note?' – '+d.note:''),d.amount])];
   return `<div class="slip">
-   ${slipHead('Payslip · '+esc(monthLabel(p.month)))}
+   ${slipHead('Payslip · '+esc(periodLabel(p)))}
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${c.worked>0?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
    ${attSummary(p,c)}
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
@@ -548,7 +549,7 @@ function attSummary(p,c){
 }
 function slipText(sid){
   const s=staffBy(sid);const p=getPay(sid);const c=slipData(p);
-  const L=[`*${S().company} – Payslip ${monthLabel(p.month)}*`,`Name: ${s.name}`,`Position: ${s.position||''}`,'',`Basic salary: ${money(c.basic)} AED`];
+  const L=[`*${S().company} – Payslip ${periodLabel(p)}*`,`Name: ${s.name}`,`Position: ${s.position||''}`,'',`Basic salary: ${money(c.basic)} AED`];
   if(c.extraH)L.push(`Extra hours (${c.extraH} h): ${money(c.extraPay)} AED`);
   p.adds.forEach(a=>L.push(`${a.label}: +${money(a.amount)} AED`));
   const ab=p.abs.filter(a=>a.deduct);
