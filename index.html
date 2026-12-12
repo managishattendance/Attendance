@@ -1288,6 +1288,29 @@ function seedFOH1212(){
     else S.staff.push({id:uid(),name:seed.name,role:'FOH',dept:'FOH',section:'',site:'Aljada',schedules:[{from:FOH_1212_FROM,days}],faces:[],active:true,since:FOH_1212_FROM});
   }
 }
+/* Kitchen schedule from 13 Dec 2026 (sent by Lydia). 0=Sun ... 6=Sat */
+const KIT_1213_FROM='2026-12-13';
+const KIT_1213=[
+  {name:'Aya',match:['aya'],role:'Oven, Hot station (Production)',days:{1:dd('05:00','14:00'),2:dd('05:00','14:00'),3:dd('05:00','17:00'),4:dd('05:00','17:00'),5:OFF,6:dd('05:00','14:00'),0:dd('05:00','14:00')}},
+  {name:'Angie',match:['angie'],role:'Dispatch (Production)',days:{1:dd('05:00','16:00'),2:dd('16:00','01:00'),3:OFF,4:dd('05:00','16:00'),5:dd('05:00','16:00'),6:dd('05:00','16:00'),0:dd('05:00','16:00')}},
+  {name:'Desire',match:['desire'],role:'Grill (Production)',days:{1:dd('11:00','00:00'),2:OFF,3:dd('05:00','15:00'),4:dd('05:00','15:00'),5:dd('05:00','15:00'),6:dd('05:00','15:00'),0:dd('05:00','15:00')}},
+  {name:'Rosemary',match:['rosemary', 'rose mary'],role:'Cold station (Production)',days:{1:dd('05:00','14:00'),2:dd('05:00','14:00'),3:dd('05:00','14:00'),4:OFF,5:dd('05:00','14:00'),6:dd('05:00','14:00'),0:dd('05:00','14:00')}},
+  {name:'Reycey',match:['reycey'],role:'Cold station',days:{1:dd('08:00','16:00'),2:dd('07:00','21:00'),3:OFF,4:dd('08:00','16:00'),5:dd('08:00','16:00'),6:dd('08:00','16:00'),0:dd('08:00','16:00')}},
+  {name:'Indra',match:['indra'],role:'Oven',days:{1:OFF,2:dd('05:00','17:00'),3:dd('06:30','18:30'),4:dd('06:30','18:30'),5:dd('06:30','18:30'),6:dd('06:30','18:30'),0:d2('06:30','13:30','19:00','01:00')}},
+  {name:'Delusha',match:['delusha'],role:'Oven',days:{1:dd('07:00','16:00'),2:OFF,3:dd('11:00','21:00'),4:dd('11:00','21:00'),5:dd('11:00','21:00'),6:dd('11:00','21:00'),0:dd('09:30','19:30')}},
+  {name:'Sabir',match:['sabir'],role:'Oven',days:{1:dd('16:00','01:00'),2:dd('16:00','01:00'),3:dd('16:00','01:00'),4:dd('16:00','01:00'),5:dd('16:00','01:00'),6:dd('16:00','01:00'),0:OFF}},
+  {name:'Kristine Lyn',match:['kristine lyn', 'kristine', 'kristinelyn', 'kristine-lyn'],role:'Back of kitchen',days:{1:OFF,2:dd('07:00','16:00'),3:dd('07:00','16:00'),4:dd('07:00','16:00'),5:dd('07:00','16:00'),6:dd('07:00','16:00'),0:dd('07:00','16:00')}},
+  {name:'MJ',match:['mj'],role:'Shift cover (Hot station, Dispatch, Cold station)',days:{1:dd('16:00','01:00'),2:OFF,3:dd('16:00','01:00'),4:dd('16:00','01:00'),5:dd('16:00','01:00'),6:dd('16:00','01:00'),0:dd('16:00','01:00')}},
+  {name:'Bianca',match:['bianca'],role:'Grill',days:{1:OFF,2:dd('11:00','00:00'),3:dd('15:00','00:00'),4:dd('15:00','00:00'),5:dd('15:00','00:00'),6:dd('15:00','00:00'),0:dd('15:00','00:00')}}
+];
+function seedKitchen1213(){
+  for(const seed of KIT_1213){
+    const days=JSON.parse(JSON.stringify(seed.days));for(const k in days)if(!days[k].off){days[k].s2=days[k].s2||'';days[k].e2=days[k].e2||'';}
+    const ex=S.staff.find(s=>seed.match.includes((s.name||'').trim().toLowerCase()));
+    if(ex){ex.schedules=(ex.schedules||[]).filter(x=>x.from!==KIT_1213_FROM);ex.schedules.push({from:KIT_1213_FROM,days});ex.schedules.sort((a,b)=>a.from.localeCompare(b.from));ex.role=seed.role;ex.section=seed.role;ex.dept='Kitchen';ex.breakMode='free';ex.active=true;}
+    else S.staff.push({id:uid(),name:seed.name,role:seed.role,dept:'Kitchen',section:seed.role,site:'Both',breakMode:'free',schedules:[{from:KIT_1213_FROM,days}],faces:[],active:true,since:KIT_1213_FROM});
+  }
+}
 function seedFOH(){
   for(const seed of FOH_SEED){
     const ex=S.staff.find(s=>seed.match.includes(s.name.trim().toLowerCase()));
@@ -1352,6 +1375,7 @@ async function boot(){
     if(!(await DB.get('seeded_foh_v2'))){seedFOH();await DB.set('seeded_foh_v2',true);}
     if(!(await DB.get('seeded_kitchen_v1'))){seedKitchen();await DB.set('seeded_kitchen_v1',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     if(!(await DB.get('inactive_feli_sheryl'))){for(const st of S.staff)if(['filizabith','filizabeth','feli','sheryl'].includes((st.name||'').trim().toLowerCase()))st.active=false;await DB.set('inactive_feli_sheryl',true);if(S.settings.sheetUrl)S.sync.staff=true;}
+    if(!(await DB.get('seeded_kitchen_20261213'))){seedKitchen1213();await DB.set('seeded_kitchen_20261213',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     if(!(await DB.get('seeded_foh_20261212'))){seedFOH1212();await DB.set('seeded_foh_20261212',true);if(S.settings.sheetUrl)S.sync.staff=true;}
     await save.staff();await save.shifts();await save.settings();
   }catch(e){toast('Storage is blocked in this browser. Data will not be kept.');}
