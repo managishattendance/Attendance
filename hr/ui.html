@@ -300,15 +300,20 @@ function getPay(sid){
   let p=D.pay.find(x=>x.id===payId(MONTH,sid));
   if(!p){const s=staffBy(sid);const {from,to}=monthRange(MONTH);
     p={id:payId(MONTH,sid),month:MONTH,from,to,sid,basic:+s.basic||0,allow:+s.allow||0,extraOverride:'',abs:[],lateApply:true,deds:[],adds:[],status:'draft',note:'',isNew:true};}
+  if(p.status!=='final'){ // join date inside the month: pay from the join date
+    {const s2=staffBy(sid)||{};const mr=monthRange(p.month);const j=s2.joinDate||'';p.from=(j&&j>mr.from&&j<=mr.to)?j:mr.from;p.abs=(p.abs||[]).filter(a=>a.date>=p.from);}
+  }
   if(p.status!=='final'){ // merge absences from the tablet
-    p.work=p.work||[];for(const r of attFor(sid))if(r.status==='Absent'&&!p.abs.some(a=>a.date===r.date)&&!(p.absIgnored||[]).includes(r.date)&&!p.work.some(w=>w.date===r.date))p.abs.push({date:r.date,deduct:true,src:'auto',note:''});
+    p.work=p.work||[];for(const r of attFor(sid))if(r.date>=p.from&&r.date<=p.to&&r.status==='Absent'&&!p.abs.some(a=>a.date===r.date)&&!(p.absIgnored||[]).includes(r.date)&&!p.work.some(w=>w.date===r.date))p.abs.push({date:r.date,deduct:true,src:'auto',note:''});
     p.abs.sort((a,b)=>a.date.localeCompare(b.date));
   }
   return p;
 }
 function calc(p){
-  const st=S();const basic=+p.basic||0,allow=+p.allow||0;
-  const dayRate=basic/(+st.divisor||30);
+  const st=S();const fullBasic=+p.basic||0,allow=+p.allow||0;
+  const dayRate=fullBasic/(+st.divisor||30);
+  const mFrom=monthRange(p.month).from;const joinDays=p.from>mFrom?Math.round((new Date(p.to+'T12:00')-new Date(p.from+'T12:00'))/864e5)+1:0;
+  const basic=joinDays?Math.round(dayRate*joinDays*100)/100:fullBasic;
   const rows=attFor(p.sid).filter(r=>r.date>=p.from&&r.date<=p.to);
   const weeks={};let worked=0,daysWorked=new Set();
   const stf=staffBy(p.sid)||{};const pbd=st.breakDept||'kitchen';const dep=r=>((r.dept||stf.dept||'')+'').toLowerCase();const isPaid=r=>pbd==='both'||(pbd==='kitchen'&&/kitchen|boh|back/.test(dep(r)))||(pbd==='foh'&&/foh|front/.test(dep(r)));
@@ -336,8 +341,8 @@ function calc(p){
   const net=r2(gross-dedTotal);
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
-  const legalOt=r2(basic/30/8*1.25);
-  return {basic,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  const legalOt=r2(fullBasic/30/8*1.25);
+  return {basic,fullBasic,joinDays,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -419,7 +424,7 @@ function openPay(sid){
     <div class="block"><h3>Salary</h3><div class="grid2">
       <div class="field"><label for="fBasic">Basic salary (AED)</label><input id="fBasic" type="number" step="0.01" value="${p.basic}" ${dis}></div>
       </div>
-      <div class="small muted">Value of one day: ${money(c.dayRate)} AED (salary ÷ ${S().divisor})</div></div>
+      <div class="small muted">Value of one day: ${money(c.dayRate)} AED (salary ÷ ${S().divisor})</div>${c.joinDays?`<div class="notice">Joined on ${fmtDL(p.from)}: salary counted for ${c.joinDays} days (${fmtD(p.from)} – ${fmtD(p.to)}) = ${c.joinDays} × ${money(c.dayRate)} = <b>${money(c.basic)} AED</b></div>`:''}</div>
     <div class="block"><div class="sec-h"><h3>Hours and extra hours</h3><span class="chip on">${c.worked} h · ${c.daysWorked} days</span></div>
       ${c.longDays.length||(p.brkMin!==''&&p.brkMin!=null)?`<div class="notice"><b>More than 9 hours on ${c.longDays.length} day(s)</b> (${c.longDays.map(fmtD).join(', ')}). Choose the unpaid break to remove per day:
         <div class="field" style="margin-top:6px"><select id="fBrk" ${dis}>${[['','Default ('+((s.brkMin!==''&&s.brkMin!=null)?s.brkMin:S().breakMin)+' min)'],['60','1 hour'],['120','2 hours'],['0','Only the break they took (tablet)']].map(([v,t])=>`<option value="${v}" ${String(p.brkMin??'')===v?'selected':''}>${t}</option>`).join('')}</select></div></div>`:''}
@@ -540,7 +545,7 @@ function slipHTML(sid){
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')} · ${esc(s.site||'')}</td></tr>${c.worked>0?`<tr><td><b>Hours worked</b></td><td>${c.worked} h over ${c.daysWorked} days</td></tr>`:''}</table>
    ${attSummary(p,c)}
    <table><tr><th>Earnings</th><th class="r">AED</th></tr>
-    <tr><td>Basic salary</td><td class="r">${money(c.basic)}</td></tr>
+    <tr><td>Basic salary${c.joinDays?` (${c.joinDays} days, joined ${fmtD(p.from)})`:''}</td><td class="r">${money(c.basic)}</td></tr>
     ${c.extraH?`<tr><td>Extra hours</td><td class="r">${money(c.extraPay)}</td></tr>`:''}
     ${p.adds.map(a=>`<tr><td>${esc(a.label)}</td><td class="r">${money(a.amount)}</td></tr>`).join('')}
     <tr><td><b>Gross</b></td><td class="r"><b>${money(c.gross)}</b></td></tr></table>
