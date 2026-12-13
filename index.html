@@ -1362,6 +1362,22 @@ async function applyControl(st){
 }
 setInterval(async()=>applyControl(await readControl()),120000);
 
+
+/* ================= schedules changed in Managish HR → this tablet ================= */
+async function pullSched(){
+  if(!S.settings.sheetUrl||!navigator.onLine||pullSched.busy)return;pullSched.busy=true;
+  try{
+    const since=+lsGet('schedSince')||0;
+    const r=await fetch(S.settings.sheetUrl+(S.settings.sheetUrl.includes('?')?'&':'?')+'a=sched&since='+since,{cache:'no-store'});
+    if(!r.ok)return;const j=await r.json();let max=since,ch=0;
+    for(const it of (j.items||[])){max=Math.max(max,+it.at||0);const st=S.staff.find(x=>x.id===it.att);const e=it.entry;if(!st||!e||!e.from||!e.days)continue;
+      const days={};for(const k in e.days){const d={...e.days[k]};delete d.free;days[k]=d;}
+      st.schedules=(st.schedules||[]).filter(x=>x.from!==e.from);st.schedules.push({from:e.from,days});st.schedules.sort((a,b)=>a.from.localeCompare(b.from));ch++;}
+    if(ch){await save.staff();markStaffDirty();try{if(!$('#tab-staff').hidden)renderStaff();}catch(e){}toast('Schedule updated from Managish HR');}
+    lsSet('schedSince',String(max));
+  }catch(e){}finally{pullSched.busy=false;}
+}
+setInterval(pullSched,180000);
 async function boot(){
   tick();
   const first=await readControl();
@@ -1381,7 +1397,7 @@ async function boot(){
   }catch(e){toast('Storage is blocked in this browser. Data will not be kept.');}
   try{navigator.storage?.persist?.();}catch(e){}
   $('#siteName').textContent=S.settings.site;
-  startCamera();loadModels();scanLoop();flush();
+  startCamera();loadModels();scanLoop();flush();pullSched();
   if(first==='pause')applyControl('pause');else if(first==='on'&&lsGet('remoteSent')==='stop')tellScript('start');
   try{let wl=await navigator.wakeLock?.request('screen');document.addEventListener('visibilitychange',async()=>{if(!document.hidden)try{wl=await navigator.wakeLock.request('screen');}catch(e){}});}catch(e){}
 }

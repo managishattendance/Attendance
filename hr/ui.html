@@ -279,13 +279,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['pay','Payroll'],['staff','Staff'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
   const n=alerts().length;
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({home:vHome,pay:vPay,staff:vStaff,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({home:vHome,pay:vPay,staff:vStaff,sched:vSched,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -1136,6 +1136,49 @@ async function vDrive(){
   draw();
   $('#dvQ').oninput=e=>{DRV.q=e.target.value;draw();};
 }
+
+/* ================= SCHEDULE (synced with the attendance tablet) ================= */
+const WEEK=[1,2,3,4,5,6,0],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const t12=v=>{if(!v)return '';let [h,m]=v.split(':').map(Number);const ap=h>=12&&h<24?'PM':'AM';h=h%12||12;return h+(m?':'+pad(m):'')+ap;};
+function schedEntry(a,key){const L=(a.sched||[]).slice().sort((x,y)=>x.from.localeCompare(y.from));let e=null;for(const x of L)if(x.from<=key)e=x;return e||L[0]||null;}
+function dayTxt(d){if(!d)return '<span class="muted">–</span>';if(d.off)return '<span class="chip bad">OFF</span>';if(!d.start)return '<span class="muted">–</span>';
+  let t=t12(d.start)+'–'+t12(d.end);if(d.s2&&d.e2)t+=' / '+t12(d.s2)+'–'+t12(d.e2);
+  const b=[d.b1s&&d.b1e?t12(d.b1s)+'–'+t12(d.b1e):'',d.b2s&&d.b2e?t12(d.b2s)+'–'+t12(d.b2e):''].filter(Boolean).join(', ');
+  return `<b>${t}</b>${b?`<div class="small muted">Break ${b}</div>`:''}`;}
+function vSched(){
+  const key=today();const act=ATT_STAFF.filter(a=>String(a.active||'yes').toLowerCase()!=='no');
+  const groups=[['FOH','Front of house'],['Kitchen','Kitchen (BOH)'],['__other','Other']].map(([k,l])=>[l,act.filter(a=>k==='__other'?!['FOH','Kitchen'].includes(a.dept):a.dept===k).sort((x,y)=>x.name.localeCompare(y.name))]).filter(g=>g[1].length);
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Linked to the attendance tablet</div><h2>Schedule</h2></div></div>
+   <div class="small muted">Tap a person to change their week. When you save, the attendance tablet updates by itself within a few minutes – no need to touch the staff tablet.</div>
+   ${!act.length?'<div class="notice">No staff from the attendance tablet yet.</div>':''}
+   ${act.length&&!act.some(a=>a.sched)?'<div class="notice bad">Schedules are not loaded: paste the new server code (Code 1) once, then reload.</div>':''}
+   ${groups.map(([l,list])=>`<h3 style="margin:14px 0 6px">${l}</h3><div class="tablewrap"><table><thead><tr><th>Name</th><th>Station</th>${WEEK.map(i=>`<th>${WD[i]}</th>`).join('')}</tr></thead><tbody>
+     ${list.map(a=>{const e=schedEntry(a,key);return `<tr data-att="${esc(a.id)}" style="cursor:pointer"><td><b>${esc(a.name)}</b>${e&&e.from>key?`<div class="small muted">from ${fmtD(e.from)}</div>`:''}</td><td class="small">${esc(a.role||'')}</td>${WEEK.map(i=>`<td class="small">${e?dayTxt(e.days[i]):'–'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`).join('')}`;
+  $('#main').querySelectorAll('[data-att]').forEach(r=>r.onclick=()=>openSched(r.dataset.att));
+}
+function openSched(id){
+  const a=ATT_STAFF.find(x=>x.id===id);if(!a)return;const key=today();const cur=schedEntry(a,key);
+  const days=JSON.parse(JSON.stringify(cur?cur.days:{}));for(const i of WEEK)days[i]=days[i]||{off:false,start:'',end:'',b1s:'',b1e:'',b2s:'',b2e:'',s2:'',e2:''};
+  const free=Object.values(days).some(d=>d.free);
+  const ti=(i,k,l)=>`<div class="field"><label>${l}</label><input type="time" data-d="${i}" data-k="${k}" value="${esc(days[i][k]||'')}"></div>`;
+  sheet('Schedule · '+a.name,`
+   <div class="field"><label for="scFrom">This week schedule applies from</label><input type="date" id="scFrom" value="${cur&&cur.from>key?cur.from:key}"></div>
+   <div class="small muted">Past days keep the old schedule, so past attendance does not change.${free?' Kitchen staff: breaks can be taken any time (break times are optional).':''}</div>
+   ${WEEK.map(i=>`<div class="block" style="padding:10px 0"><div class="sec-h"><b>${WDL[i]}</b><label class="small"><input type="checkbox" data-off="${i}" ${days[i].off?'checked':''}> Day off</label></div>
+     <div class="grid2" data-row="${i}" ${days[i].off?'hidden':''}>${ti(i,'start','Start')}${ti(i,'end','End')}${ti(i,'s2','Split – back at (optional)')}${ti(i,'e2','Split – end (optional)')}${ti(i,'b1s','Break 1 start')}${ti(i,'b1e','Break 1 end')}${ti(i,'b2s','Break 2 start')}${ti(i,'b2e','Break 2 end')}</div></div>`).join('')}`,
+   `<button class="btn" id="scCopy">Copy Monday to all working days</button><button class="btn primary" id="scSave">Save + send to tablet</button>`,esc(a.role||a.dept||''));
+  const b=$('.sheet-b');
+  b.querySelectorAll('[data-off]').forEach(c=>c.onchange=()=>{const i=c.dataset.off;days[i].off=c.checked;b.querySelector(`[data-row="${i}"]`).hidden=c.checked;});
+  b.querySelectorAll('[data-d]').forEach(x=>x.oninput=()=>{days[x.dataset.d][x.dataset.k]=x.value;});
+  $('#scCopy').onclick=()=>{const m=days[1];if(m.off||!m.start)return toast('Fill Monday first');for(const i of WEEK)if(i!==1&&!days[i].off){Object.assign(days[i],{start:m.start,end:m.end,s2:m.s2,e2:m.e2,b1s:m.b1s,b1e:m.b1e,b2s:m.b2s,b2e:m.b2e});b.querySelectorAll(`[data-d="${i}"]`).forEach(x=>x.value=days[i][x.dataset.k]||'');}toast('Copied');};
+  $('#scSave').onclick=async()=>{
+    for(const i of WEEK){const d=days[i];if(d.off)continue;if(!!d.start!==!!d.end)return toast(WDL[i]+': enter start and end');if(!!d.s2!==!!d.e2)return toast(WDL[i]+': enter both split times');if(!!d.b1s!==!!d.b1e||!!d.b2s!==!!d.b2e)return toast(WDL[i]+': enter both break times');}
+    const from=$('#scFrom').value||key;const entry={from,days:{}};for(const i of WEEK){const d={...days[i]};delete d.free;entry.days[i]=d;}
+    const btn=$('#scSave');btn.disabled=true;btn.textContent='Saving…';
+    try{await api('hrScheduleSave',a.id,JSON.stringify(entry));a.sched=(a.sched||[]).filter(x=>x.from!==from);a.sched.push(entry);closeSheet();vSched();toast('Saved – the tablet updates within a few minutes');}
+    catch(e){btn.disabled=false;btn.textContent='Save + send to tablet';const m=String(e&&e.message||e);toast(/hrScheduleSave|not found/i.test(m)?'Paste the new server code (Code 1) first':'Save failed: '+m);}
+  };
+}
 /* ================= PROCEDURES ================= */
 function vProc(){
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Paperwork</div><h2>Procedures</h2></div><button class="btn" id="prNew">+ New procedure</button></div>
@@ -1247,7 +1290,7 @@ const DEMO=(()=>{
     hrAttendance:(f,to)=>JSON.stringify(genAtt(f,to)),
     hrUpload:(n,t,f)=>JSON.stringify({fileId:'demo',url:'#',name:f}),hrTrash:()=>'ok',
     hrFolderLink:()=>'https://drive.google.com/',hrDrive:(p)=>JSON.stringify({url:'https://drive.google.com/',folders:JSON.parse(p).length?[]:[{name:'Payroll',count:2},{name:'Staff',count:5}],files:[]}),hrMakePdf:()=>{throw new Error('PDF available once installed in Google');},
-    hrExport:()=>{throw new Error('Export available once installed in Google');},hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},
+    hrExport:()=>{throw new Error('Export available once installed in Google');},hrScheduleSave:()=>'ok',hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},
     hrSetupAlerts:()=>{throw new Error('Alerts available once installed in Google');}
   };
 })();
