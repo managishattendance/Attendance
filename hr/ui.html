@@ -184,7 +184,7 @@ const REG_TYPES=[
  ['20','Grooming and personal hygiene','warning,0.5,1',''],
  ['21','Not informing of health card expiry one month before','fixed:0','The employee must pay the late fines']
 ].map(([n,name,lv,note])=>lv.startsWith('fixed:')?{id:'reg'+n,num:n,name,mode:'fixed',value:+lv.slice(6),disc:true,note,reg:true}:{id:'reg'+n,num:n,name,mode:'levels',levels:lv.split(','),value:0,disc:true,note,reg:true});
-const LVL=['1st time','2nd time','Final warning'];
+const LVL=['1st time','2nd time','Final warning','Decision of the administration'];
 function lvlText(v){if(!v)return '—';if(v==='warning')return 'Written warning';if(v==='term')return 'Termination';const n=+v;return n===0.25?'Quarter day':n===0.5?'Half day':n===1?'Full day':n+' days';}
 function typeLabel(t){return (t.num?t.num+'. ':'')+t.name;}
 function priorCount(sid,typeId,date,p){const from=addDays(date,-365);let n=0;for(const q of D.pay)if(q.sid===sid&&q!==p&&q.id!==p.id)n+=(q.deds||[]).filter(d=>d.typeId===typeId&&d.date>=from&&d.date<=date).length;n+=p.deds.filter(d=>d.typeId===typeId).length;return n;}
@@ -514,12 +514,12 @@ function openPay(sid){
       const amtFor=(t,i)=>{if(t.mode!=='levels')return dedAmount(t,c.dayRate);const v=t.levels[i];return (!v||v==='warning'||v==='term')?0:r2(+v*c.dayRate);};
       const show=()=>{const t=D.dtype.find(x=>x.id===dT.value);if(!t)return;const lv=t.mode==='levels';$('#dLvlF').hidden=!lv;const i=+dL.value;
         dA.value=amtFor(t,i)||(lv?0:'');
-        dI.innerHTML=(lv?`<b>Rule:</b> ${LVL.map((l,k)=>l+': '+lvlText(t.levels[k])).join(' · ')}${t.levels[i]==='term'?'<div class="notice bad" style="margin-top:6px">This step is <b>termination</b> – decision by management, no amount deducted.</div>':''}${t.levels[i]==='warning'?'<div class="notice" style="margin-top:6px">Written warning – recorded with 0 AED.</div>':''}`:'')+(t.note?`<div class="muted">${esc(t.note)}</div>`:'');};
-      const pick=()=>{const t=D.dtype.find(x=>x.id===dT.value);if(t&&t.mode==='levels'){const n=priorCount(p.sid,t.id,$('#dDate').value||p.from,p);let i=Math.min(n,2);while(i>0&&!t.levels[i])i--;dL.value=i;}show();};
+        dI.innerHTML=(lv?`<b>Rule:</b> ${LVL.slice(0,3).map((l,k)=>l+': '+lvlText(t.levels[k])).join(' · ')}${t.levels[i]==='term'?'<div class="notice bad" style="margin-top:6px">This step is <b>termination</b> – decision by management, no amount deducted.</div>':''}${t.levels[i]==='warning'?'<div class="notice" style="margin-top:6px">Written warning – recorded with 0 AED.</div>':''}${i===3?'<div class="notice" style="margin-top:6px">Decision of the administration – enter the amount by hand.</div>':''}`:'')+(t.note?`<div class="muted">${esc(t.note)}</div>`:'');};
+      const pick=()=>{const t=D.dtype.find(x=>x.id===dT.value);if(t&&t.mode==='levels'){const n=priorCount(p.sid,t.id,$('#dDate').value||p.from,p);let i=Math.min(n,2);while(i>0&&!t.levels[i])i--;if(n>=3)i=3;dL.value=i;}show();};
       pick();dT.onchange=pick;dL.onchange=show;$('#dDate').onchange=pick;
       $('#dAdd').onclick=()=>{keep();const t=D.dtype.find(x=>x.id===dT.value);const amt=+dA.value;const lv=t.mode==='levels'?t.levels[+dL.value]:'';
         if(!(amt>0)&&!(lv==='warning'||lv==='term'||(t.mode==='levels'&&amt===0)))return toast('Enter an amount');
-        const tag=t.mode==='levels'?` – ${LVL[+dL.value]} (${lvlText(lv)})`:'';
+        const tag=t.mode==='levels'?(+dL.value===3?' – Decision of the administration':` – ${LVL[+dL.value]} (${lvlText(lv)})`):'';
         p.deds.push({id:uid(),typeId:t.id,name:typeLabel(t)+tag,level:t.mode==='levels'?+dL.value:undefined,amount:r2(amt||0),date:$('#dDate').value||p.from,note:$('#dNote').value.trim()});draw();};}
     const aa=$('#absAdd');if(aa)aa.onclick=()=>{keep();const d=$('#absDate').value;if(!d)return;if(p.abs.some(a=>a.date===d))return toast('Already in the list');p.abs.push({date:d,deduct:true,src:'manual',note:$('#absNote').value.trim()});p.abs.sort((a,b)=>a.date.localeCompare(b.date));draw();};
     const ad=$('#aAdd');if(ad)ad.onclick=()=>{keep();const l=$('#aLabel').value.trim(),a=+$('#aAmt').value;if(!l||!(a>0))return toast('Enter a label and amount');p.adds.push({id:uid(),label:l,amount:r2(a)});draw();};
