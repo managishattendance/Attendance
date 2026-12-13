@@ -417,6 +417,8 @@ async function vPay(){
 
 
 /* ================= PAYROLL EXCEL + PDF (saved in Drive, shareable) ================= */
+const RPT_STATUS=['Paid','Partial paid','Semi-paid','Pending','Not paid yet','Approved','Draft'];
+const RPT_PAY=['Cash','Bank (WPS)','Bank transfer','Cheque'];
 function payrollReportRows(items){
   const div=+S().divisor||30;const dd=d=>{const x=new Date(d+'T12:00');return x.getDate()+' '+x.toLocaleDateString('en-GB',{month:'short'});};
   return items.map(({s,p,c},i)=>{
@@ -427,7 +429,7 @@ function payrollReportRows(items){
     const netBefore=r2(c.basic-c.absAmt);
     const ded=r2(c.lateAmt+c.dedSum);const bonus=r2(c.extraPay+c.addSum+c.holPay);
     const pp=payParts(p,c);const paid=p.payMode?pp.paid:(p.status==='final'?c.net:0);
-    const status=p.payMode?(pp.pending>0?'Partial':'Paid'):STATUS[p.status][0];
+    const status=p.payMode?(pp.pending>0?'Partial paid':'Paid'):(p.status==='final'?'Paid':p.status==='approved'?'Not paid yet':'Draft');
     const R=[];
     if(c.joinDays)R.push(`Joined on ${dd(p.from)}: paid ${c.joinDays} day(s) only (${joinMissing} day(s) before joining)`);
     if(c.absDed.length)R.push(`Absent ${c.absDed.map(a=>dd(a.date)+(a.note?' ('+a.note+')':'')).join(', ')}: ${c.absDed.length} day(s) not paid (${c.absDed.length} × ${money(c.dayRate)} = ${money(c.absAmt)} AED)`);
@@ -440,39 +442,44 @@ function payrollReportRows(items){
       R.push(d.mode==='pay'?`${w}: paid + ${money(+d.amount||0)} AED (decided by the administration)`:d.mode==='dayoff'?`${w}: another day off given${d.off?' on '+dd(d.off):''}`:d.mode==='absence'?`${w}: replaces the absence of ${d.abs?dd(d.abs):'?'} (not deducted)`:`${w}: decision of the administration pending`);}
     for(const a of p.adds)R.push(`${a.label}: + ${money(+a.amount||0)} AED`);
     if(p.payMode&&pp.pending>0)R.push(`Paid ${money(pp.paid)} AED, ${money(pp.pending)} AED pending${pp.label?' ('+pp.label+')':''}`);
-    return [i+1,s.name,s.position||'',s.dept||'',s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,R.join(' · '),s.payMethod||'',''];
+    return [i+1,s.name,s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,R.join(' · '),s.payMethod||'',''];
   });
 }
 async function payrollReport(items){
   if(!items.length)return toast('No staff in this month');
   const rows=payrollReportRows(items);
   /* review screen: every value can be changed by hand before the Excel / PDF is made */
-  const F=[[5,'Visa (company)','text'],[7,'Non-working days','num'],[8,'Leave / excused days','num'],[9,'Actual working days','num'],[12,'Net before deduction','num'],[13,'Advance','num'],[14,'Deduction','num'],[15,'Bonus / other payments','num'],[17,'Paid','num'],[19,'Status','text'],[21,'Payment method','text']];
+  const F=[[3,'Visa (company)','text','rvVisa'],[5,'Non-working days','num'],[6,'Leave / excused days','num'],[7,'Actual working days','num'],[10,'Net before deduction','num'],[11,'Advance','num'],[12,'Deduction','num'],[13,'Bonus / other payments','num'],[15,'Paid','num'],[17,'Status','text','rvStat'],[19,'Payment method','text','rvPay']];
   const visas=[...new Set(['Managish','Fayrooz','Gofer','NA',...D.staff.map(x=>x.visa).filter(Boolean)])];
   sheet('Check before creating the Excel',`<div class="small muted">Everything is filled automatically from the payroll. You can change any value or reason by hand – it only changes this Excel / PDF (the visa is also saved in the staff file).</div>
-    <datalist id="rvVisa">${visas.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
-    ${rows.map((r,i)=>`<details class="block" style="padding:10px 0"><summary style="cursor:pointer"><b>${esc(r[1])}</b> · <span id="rvNet${i}" class="money">${money(r[12]-r[13]-r[14]+r[15])}</span> AED</summary>
-      <div class="grid2" style="margin-top:8px">${F.map(([k,l,t])=>`<div class="field"><label>${l}</label><input data-r="${i}" data-k="${k}" ${t==='num'?'type="number" step="0.01" inputmode="decimal"':''} ${k===5?'list="rvVisa"':''} value="${esc(r[k])}"></div>`).join('')}</div>
-      <div class="field"><label>Reason for deduction & other payments</label><textarea data-r="${i}" data-k="20" rows="3">${esc(r[20])}</textarea></div></details>`).join('')}`,
+    <datalist id="rvVisa">${visas.map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="rvStat">${RPT_STATUS.map(v=>`<option value="${v}">`).join('')}</datalist><datalist id="rvPay">${RPT_PAY.map(v=>`<option value="${v}">`).join('')}</datalist>
+    ${rows.map((r,i)=>`<details class="block" style="padding:10px 0"><summary style="cursor:pointer"><b>${esc(r[1])}</b> · <span id="rvNet${i}" class="money">${money(r[10]-r[11]-r[12]+r[13])}</span> AED</summary>
+      <div class="grid2" style="margin-top:8px">${F.map(([k,l,t,dl])=>`<div class="field"><label>${l}</label><input data-r="${i}" data-k="${k}" ${t==='num'?'type="number" step="0.01" inputmode="decimal"':''} ${dl?`list="${dl}"`:''} value="${esc(r[k])}"></div>`).join('')}</div>
+      <div class="field"><label>Reason for deduction & other payments</label><textarea data-r="${i}" data-k="18" rows="3">${esc(r[18])}</textarea></div></details>`).join('')}`,
     `<button class="btn" id="rvX">Cancel</button><button class="btn primary" id="rvGo">📊 Create Excel + PDF</button>`,rows.length+' staff · '+esc(monthLabel(MONTH)));
   $('#rvX').onclick=closeSheet;
   $('.sheet-b').querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const r=rows[+el.dataset.r],k=+el.dataset.k;r[k]=el.type==='number'?(el.value===''?0:+el.value):el.value;
-    if([12,13,14,15].includes(k))$('#rvNet'+el.dataset.r).textContent=money(r[12]-r[13]-r[14]+r[15]);});
+    if([10,11,12,13].includes(k))$('#rvNet'+el.dataset.r).textContent=money(r[10]-r[11]-r[12]+r[13]);});
   await new Promise(res=>$('#rvGo').onclick=res);
-  for(const [i,{s}] of items.entries()){const v=String(rows[i][5]||'').trim();if(v!==(s.visa||'')){s.visa=v;try{await save('staff',s);}catch(e){}}}
+  for(const [i,{s}] of items.entries()){const v=String(rows[i][3]||'').trim();if(v!==(s.visa||'')){s.visa=v;try{await save('staff',s);}catch(e){}}}
   return makePayrollReport(items,rows);
 }
 async function makePayrollReport(items,rows){
   const notReady=items.filter(x=>x.p.status==='draft').length;
   sheet('Payroll Excel + PDF',`<p style="margin:0">Creating the payroll of <b>${esc(monthLabel(MONTH))}</b> as Excel and PDF, and saving both in Google Drive…</p>${notReady?`<div class="notice">${notReady} payroll(s) still in Draft – they are included and marked “Draft”.</div>`:''}<div class="loading" style="min-height:12vh">Working… (about 20 seconds)</div>`);
-  const headers=['No.','Employee name','Position','Station','Site','Visa (company)','Basic salary (AED)','Non-working days (not paid)','Leave / excused days (paid)','Actual working days','Hours worked','Daily basic (AED)','Net before deduction (AED)','Advance (AED)','Deduction (AED)','Bonus / other payments (AED)','Net salary (AED)','Paid (AED)','Pending (AED)','Status','Reason for deduction & other payments','Payment method','Staff signature'];
-  const alw=D.alw.filter(a=>a.month===MONTH).reduce((a,x)=>a+(+x.amount||0),0);
-  const payload={month:MONTH,monthLabel:monthLabel(MONTH),divisor:+S().divisor||30,headers,
-    widths:[40,220,130,90,120,110,90,80,80,80,70,80,100,85,85,100,100,90,90,80,460,110,120],
-    rows,allowTotal:r2(alw),logo:LOGO.split(',')[1],prepared:'Lydia',manager:'Ms. Melissa',ceo:'Mr. Ahmed',today:fmtDL(today())};
+  const visas2=[...new Set(['Managish','Fayrooz','Gofer','NA','Melissa',...D.staff.map(x=>x.visa).filter(Boolean),...rows.map(r=>r[3]).filter(Boolean)])];
+  const M='money';
+  const cols=[{h:'No.',w:40,align:'center'},{h:'Employee name',w:230},{h:'Site',w:120,list:[...new Set([...SITES,...rows.map(r=>r[2]).filter(Boolean)])]},{h:'Visa (company)',w:110,list:visas2},
+    {h:'Basic salary (AED)',w:90,fmt:M,sum:1},{h:'Non-working days (not paid)',w:80,fmt:'days',align:'center',sum:1},{h:'Leave / excused days (paid)',w:80,fmt:'days',align:'center',sum:1},{h:'Actual working days',w:80,fmt:'days',align:'center'},
+    {h:'Hours worked',w:70,fmt:'days',align:'center',sum:1},{h:'Daily basic (AED)',w:80,fmt:M},{h:'Net before deduction (AED)',w:100,fmt:M,sum:1},{h:'Advance (AED)',w:85,fmt:M,sum:1},{h:'Deduction (AED)',w:85,fmt:M,sum:1},
+    {h:'Bonus / other payments (AED)',w:100,fmt:M,sum:1},{h:'Net salary (AED)',w:100,fmt:M,sum:1,bold:1,f:'=K{r}-L{r}-M{r}+N{r}'},{h:'Paid (AED)',w:90,fmt:M,sum:1},{h:'Pending (AED)',w:90,fmt:M,sum:1,f:'=O{r}-P{r}'},
+    {h:'Status',w:100,list:RPT_STATUS},{h:'Reason for deduction & other payments',w:460,wrap:1},{h:'Payment method',w:110,list:[...new Set([...RPT_PAY,...rows.map(r=>r[19]).filter(Boolean)])]},{h:'Staff signature',w:120}];
+  const payload={month:MONTH,monthLabel:monthLabel(MONTH),divisor:+S().divisor||30,cols,rows,titleCol:4,infoCol:17,statusCol:18,tallCol:19,
+    statusColors:{'Paid':['#DCEFD9','#2B7445'],'Partial paid':['#F7EBCF','#9A650A'],'Semi-paid':['#F7EBCF','#9A650A'],'Pending':['#F6DDE0','#A3283A'],'Not paid yet':['#F6DDE0','#A3283A'],'Draft':['#EDEBE6','#5D5750'],'Approved':['#E3ECF7','#2F5D8A']},
+    sign:[[2,'Prepared by (Admin):  Lydia'],[10,'Checked by (Manager):  Ms. Melissa'],[17,'Approved by (CEO):  Mr. Ahmed']],logo:LOGO.split(',')[1],today:fmtDL(today())};
   let r;
-  try{r=JSON.parse(await api('hrPayrollReport',MONTH,JSON.stringify(payload)));}
-  catch(e){const m=String(e&&e.message||e);sheet('Payroll Excel + PDF',`<div class="notice bad">${/not found|hrPayrollReport/i.test(m)?'This button needs the new server code (Code 1) pasted once in Apps Script, then run <b>hrAuthorize</b> once and Deploy › Manage deployments › Edit › New version.':esc(m)}</div>`);return;}
+  try{r=JSON.parse(await api('hrPayrollReport2',MONTH,JSON.stringify(payload)));}
+  catch(e){const m=String(e&&e.message||e);sheet('Payroll Excel + PDF',`<div class="notice bad">${/not found|hrPayrollReport2/i.test(m)?'This button needs the new server code (Code 1) pasted once in Apps Script, then run <b>hrAuthorize</b> once and Deploy › Manage deployments › Edit › New version.':esc(m)}</div>`);return;}
   const file=(b64,name,type)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],name,{type});};
   const fx=file(r.xlsxB64,r.name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   const fp=file(r.pdfB64,r.name+'.pdf','application/pdf');
@@ -1345,7 +1352,7 @@ const DEMO=(()=>{
     hrAttendance:(f,to)=>JSON.stringify(genAtt(f,to)),
     hrUpload:(n,t,f)=>JSON.stringify({fileId:'demo',url:'#',name:f}),hrTrash:()=>'ok',
     hrFolderLink:()=>'https://drive.google.com/',hrDrive:(p)=>JSON.stringify({url:'https://drive.google.com/',folders:JSON.parse(p).length?[]:[{name:'Payroll',count:2},{name:'Staff',count:5}],files:[]}),hrMakePdf:()=>{throw new Error('PDF available once installed in Google');},
-    hrExport:()=>{throw new Error('Export available once installed in Google');},hrScheduleSave:()=>'ok',hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},
+    hrExport:()=>{throw new Error('Export available once installed in Google');},hrScheduleSave:()=>'ok',hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},hrPayrollReport2:()=>{throw new Error('Payroll Excel available once installed in Google');},
     hrSetupAlerts:()=>{throw new Error('Alerts available once installed in Google');}
   };
 })();
