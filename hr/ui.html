@@ -421,28 +421,31 @@ const RPT_STATUS=['Paid','Partial paid','Semi-paid','Pending','Not paid yet','Ap
 const RPT_PAY=['Cash','Bank (WPS)','Bank transfer','Cheque'];
 function payrollReportRows(items){
   const div=+S().divisor||30;const dd=d=>{const x=new Date(d+'T12:00');return x.getDate()+' '+x.toLocaleDateString('en-GB',{month:'short'});};
+  const clean=t=>String(t||'').replace(/^\s*\d+\s*[.)-]\s*/,'').replace(/\s*[-–:]?\s*[\d.,]+\s*AED/gi,'').trim();
   return items.map(({s,p,c},i)=>{
     const joinMissing=c.joinDays?Math.max(0,div-c.joinDays):0;
     const nonWork=c.absDed.length+joinMissing;
     const exc=(p.abs||[]).filter(a=>!a.deduct);
     const actual=Math.max(0,div-nonWork-exc.length);
-    const netBefore=r2(c.basic-c.absAmt);
-    const ded=r2(c.lateAmt+c.dedSum);const bonus=r2(c.extraPay+c.addSum+c.holPay);
+    const netBefore=r2(c.basic);
+    const dedParts=[c.absAmt,c.lateAmt,...p.deds.map(d=>+d.amount||0)].map(r2).filter(x=>x>0);
+    const bonusParts=[c.extraPay,...c.holWorked.map(h=>(c.holDec[h.date]||{}).mode==='pay'?(+c.holDec[h.date].amount||0):0),...p.adds.map(a=>+a.amount||0)].map(r2).filter(x=>x>0);
+    const ded=r2(dedParts.reduce((a,x)=>a+x,0));const bonus=r2(bonusParts.reduce((a,x)=>a+x,0));
     const pp=payParts(p,c);const paid=p.payMode?pp.paid:(p.status==='final'?c.net:0);
     const status=p.payMode?(pp.pending>0?'Partial paid':'Paid'):(p.status==='final'?'Paid':p.status==='approved'?'Not paid yet':'Draft');
     const R=[];
-    if(c.joinDays)R.push(`Joined on ${dd(p.from)}: paid ${c.joinDays} day(s) only (${joinMissing} day(s) before joining)`);
-    if(c.absDed.length)R.push(`Absent ${c.absDed.map(a=>dd(a.date)+(a.note?' ('+a.note+')':'')).join(', ')}: ${c.absDed.length} day(s) not paid (${c.absDed.length} × ${money(c.dayRate)} = ${money(c.absAmt)} AED)`);
-    if(exc.length)R.push(`Absence not deducted / paid leave: ${exc.map(a=>dd(a.date)+(a.note?' ('+a.note+')':'')).join(', ')}`);
-    if(c.lateAmt>0)R.push(`Lateness: ${c.lates.length} late arrival(s) (${c.lates.map(l=>dd(l.date)+' '+l.min+' min').join(', ')}) = ${money(c.lateAmt)} AED`);
-    for(const d of p.deds)R.push(`${d.name}${d.date?' ('+dd(d.date)+')':''}: ${money(+d.amount||0)} AED${d.note?' – '+d.note:''}`);
-    for(const l of c.adv)R.push(`${l.label}: ${money(l.amount)} AED`);
-    if(c.extraPay>0)R.push(`Extra hours: ${c.extraH} h × ${money(c.rate)} = ${money(c.extraPay)} AED`);
+    if(c.joinDays)R.push(`Joined on ${dd(p.from)}`);
+    if(c.absDed.length)R.push(`Absent ${c.absDed.map(a=>dd(a.date)+(a.note?' ('+clean(a.note)+')':'')).join(', ')} (${c.absDed.length} day${c.absDed.length>1?'s':''})`);
+    if(exc.length)R.push(`Absent, not deducted: ${exc.map(a=>dd(a.date)+(a.note?' ('+clean(a.note)+')':'')).join(', ')}`);
+    if(c.lateAmt>0)R.push(`Late ${c.lates.map(l=>dd(l.date)).join(', ')}`);
+    for(const d of p.deds)R.push(`${clean(d.name)}${d.date?' – '+dd(d.date):''}${d.note?' ('+clean(d.note)+')':''}`);
+    for(const l of c.adv)R.push(clean(l.label)||'Advance');
+    if(c.extraH>0)R.push(`Extra hours: ${c.extraH} h`);
     for(const h of c.holWorked){const d=c.holDec[h.date]||{};const w=`Worked public holiday ${dd(h.date)} (${h.name})`;
-      R.push(d.mode==='pay'?`${w}: paid + ${money(+d.amount||0)} AED (decided by the administration)`:d.mode==='dayoff'?`${w}: another day off given${d.off?' on '+dd(d.off):''}`:d.mode==='absence'?`${w}: replaces the absence of ${d.abs?dd(d.abs):'?'} (not deducted)`:`${w}: decision of the administration pending`);}
-    for(const a of p.adds)R.push(`${a.label}: + ${money(+a.amount||0)} AED`);
-    if(p.payMode&&pp.pending>0)R.push(`Paid ${money(pp.paid)} AED, ${money(pp.pending)} AED pending${pp.label?' ('+pp.label+')':''}`);
-    return [i+1,s.name,s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,R.join(' · '),s.payMethod||'',''];
+      R.push(d.mode==='pay'?`${w}: paid`:d.mode==='dayoff'?`${w}: another day off${d.off?' on '+dd(d.off):''}`:d.mode==='absence'?`${w}: replaces the absence of ${d.abs?dd(d.abs):'?'}`:`${w}: decision pending`);}
+    for(const a of p.adds)R.push(clean(a.label));
+    if(p.payMode&&pp.pending>0)R.push('Partially paid, rest pending');
+    return [i+1,s.name,s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,R.filter(Boolean).join(' · '),s.payMethod||'','',dedParts,bonusParts];
   });
 }
 async function payrollReport(items){
@@ -478,6 +481,10 @@ async function makePayrollReport(items,rows){
     {h:'Hours worked',w:70,fmt:'days',align:'center',sum:1},{h:'Daily basic (AED)',w:80,fmt:M},{h:'Net before deduction (AED)',w:100,fmt:M,sum:1},{h:'Advance (AED)',w:85,fmt:M,sum:1},{h:'Deduction (AED)',w:85,fmt:M,sum:1},
     {h:'Bonus / other payments (AED)',w:100,fmt:M,sum:1},{h:'Net salary (AED)',w:100,fmt:M,sum:1,bold:1,f:'=K{r}-L{r}-M{r}+N{r}'},{h:'Paid (AED)',w:90,fmt:M,sum:1},{h:'Pending (AED)',w:90,fmt:M,sum:1,f:'=O{r}-P{r}'},
     {h:'Status',w:100,list:RPT_STATUS},{h:'Reason for deduction & other payments',w:460,wrap:1},{h:'Payment method',w:110,list:[...new Set([...RPT_PAY,...rows.map(r=>r[19]).filter(Boolean)])]},{h:'Staff signature',w:120}];
+  const sum=a=>r2((a||[]).reduce((x,y)=>x+y,0));
+  rows=rows.map(r=>{const dp=r[21],bp=r[22];r=r.slice(0,21);
+    if(dp&&dp.length>1&&Math.abs(+r[12]-sum(dp))<0.01)r[12]='='+dp.join('+');
+    if(bp&&bp.length>1&&Math.abs(+r[13]-sum(bp))<0.01)r[13]='='+bp.join('+');return r;});
   const payload={month:MONTH,monthLabel:monthLabel(MONTH),divisor:+S().divisor||30,cols,rows,titleCol:4,infoCol:17,statusCol:18,tallCol:19,
     statusColors:{'Paid':['#DCEFD9','#2B7445'],'Partial paid':['#F7EBCF','#9A650A'],'Semi-paid':['#F7EBCF','#9A650A'],'Pending':['#F6DDE0','#A3283A'],'Not paid yet':['#F6DDE0','#A3283A'],'Draft':['#EDEBE6','#5D5750'],'Approved':['#E3ECF7','#2F5D8A']},
     sign:[[2,'Prepared by (Admin):  Lydia'],[10,'Checked by (Manager):  Ms. Melissa'],[17,'Approved by (CEO):  Mr. Ahmed']],logo:LOGO.split(',')[1],today:fmtDL(today())};
