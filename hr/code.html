@@ -1,0 +1,112 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Managish HR – new code</title>
+<style>body{font:16px system-ui,sans-serif;margin:0;padding:20px;background:#f6f7f4;color:#1b211c}h1{font-size:22px}.b{background:#2f5d3a;color:#fff;border:0;border-radius:12px;font:600 18px system-ui;padding:14px 22px}textarea{width:100%;height:55vh;margin-top:12px;font:12px ui-monospace,Menlo,monospace}#ok{margin-left:10px;font-weight:600;color:#2f5d3a}</style></head><body>
+<h1>Managish HR – code “Report2” (13 Dec)</h1>
+<p>1. Tap <b>Copy</b>. 2. In Apps Script tap <b>Files +</b> › <b>Script</b> › name it <b>Report2</b>. 3. Delete what is inside, paste, save. 4. Deploy › Manage deployments › Managish HR › ✏️ › New version › Deploy.</p>
+<button class="b" id="c">Copy</button><span id="ok"></span>
+<textarea id="t" readonly>/* ---------- Payroll Excel + PDF v2: layout comes from Managish HR (no paste needed for layout changes) ---------- */
+function hrPayrollReport2(month, json) {
+  hrGuard_();
+  var d = JSON.parse(json);
+  var TER = &#x27;#B7674C&#x27;, CREAM = &#x27;#F6EBDD&#x27;, LINE = &#x27;#D9CFC4&#x27;;
+  var fileName = &#x27;Managish Payroll &#x27; + d.monthLabel;
+  var ss = SpreadsheetApp.create(fileName);
+  try {
+    var sh = ss.getSheets()[0];
+    sh.setName(&#x27;Payroll&#x27;);
+    var C = d.cols, N = C.length, HR = 7, first = 8, n = d.rows.length, last = first + Math.max(n, 1) - 1, tr = first + n;
+    var need = tr + 12;
+    if (sh.getMaxColumns() &lt; N) sh.insertColumnsAfter(sh.getMaxColumns(), N - sh.getMaxColumns());
+    if (sh.getMaxRows() &lt; need) sh.insertRowsAfter(sh.getMaxRows(), need - sh.getMaxRows());
+    sh.setHiddenGridlines(true);
+    sh.getRange(1, 1, need, N).setFontFamily(&#x27;Arial&#x27;).setFontSize(10).setVerticalAlignment(&#x27;middle&#x27;).setFontColor(&#x27;#2B2B2B&#x27;);
+    C.forEach(function (c, i) { sh.setColumnWidth(i + 1, c.w || 90); });
+    var L = function (i) { var s = &#x27;&#x27;, k = i; while (k &gt; 0) { var m = (k - 1) % 26; s = String.fromCharCode(65 + m) + s; k = Math.floor((k - 1) / 26); } return s; };
+
+    /* title block */
+    sh.getRange(1, 1, 5, N).setBackground(CREAM);
+    sh.getRange(5, 1, 1, N).setBackground(TER);
+    sh.setRowHeight(1, 22); sh.setRowHeight(2, 32); sh.setRowHeight(3, 22); sh.setRowHeight(4, 22); sh.setRowHeight(5, 4); sh.setRowHeight(6, 8);
+    try { sh.insertImage(Utilities.newBlob(Utilities.base64Decode(d.logo), &#x27;image/jpeg&#x27;, &#x27;logo.jpg&#x27;), 1, 1, 6, 6).setWidth(150).setHeight(70); } catch (x) {}
+    sh.getRange(2, d.titleCol).setValue(&#x27;MANAGISH RESTAURANT&#x27;).setFontSize(18).setFontWeight(&#x27;bold&#x27;).setFontColor(TER);
+    sh.getRange(3, d.titleCol).setValue(&#x27;Monthly Payroll Sheet · &#x27; + d.monthLabel).setFontSize(12);
+    sh.getRange(4, d.titleCol).setValue(&#x27;Aljada (Sharjah) · Cloud kitchen (Dubai)&#x27;).setFontSize(9).setFontStyle(&#x27;italic&#x27;).setFontColor(&#x27;#7A6F66&#x27;);
+    sh.getRange(2, d.infoCol, 3, 1).setValues([[&#x27;Payroll month&#x27;], [&#x27;Days used for daily rate&#x27;], [&#x27;Prepared on&#x27;]]).setFontWeight(&#x27;bold&#x27;).setHorizontalAlignment(&#x27;right&#x27;);
+    sh.getRange(2, d.infoCol + 1, 3, 1).setValues([[d.monthLabel], [d.divisor], [d.today]]).setFontWeight(&#x27;bold&#x27;).setHorizontalAlignment(&#x27;left&#x27;).setFontSize(11);
+
+    /* header */
+    sh.getRange(HR, 1, 1, N).setValues([C.map(function (c) { return c.h; })]).setBackground(TER).setFontColor(&#x27;#FFFFFF&#x27;).setFontWeight(&#x27;bold&#x27;)
+      .setHorizontalAlignment(&#x27;center&#x27;).setWrap(true).setBorder(true, true, true, true, true, true, LINE, SpreadsheetApp.BorderStyle.SOLID);
+    sh.setRowHeight(HR, 54);
+
+    if (n) {
+      var rows = d.rows.map(function (row, i) {
+        var r = first + i;
+        return row.map(function (v, k) { return C[k].f ? C[k].f.replace(/\{r\}/g, r) : v; });
+      });
+      var rg = sh.getRange(first, 1, n, N);
+      rg.setValues(rows).setBorder(true, true, true, true, true, true, LINE, SpreadsheetApp.BorderStyle.SOLID).setWrap(false);
+      rg.setBackgrounds(rows.map(function (row, i) { var c = i % 2 ? &#x27;#F7F5F1&#x27; : &#x27;#FFFFFF&#x27;; return row.map(function () { return c; }); }));
+      C.forEach(function (c, k) {
+        var col = sh.getRange(first, k + 1, n, 1);
+        if (c.fmt === &#x27;money&#x27;) sh.getRange(first, k + 1, n + 1, 1).setNumberFormat(&#x27;#,##0.00;(#,##0.00);&quot;-&quot;&#x27;);
+        if (c.fmt === &#x27;days&#x27;) sh.getRange(first, k + 1, n + 1, 1).setNumberFormat(&#x27;0.##;-0.##;&quot;-&quot;&#x27;);
+        if (c.align) col.setHorizontalAlignment(c.align);
+        if (c.wrap) col.setWrap(true).setFontSize(9);
+        if (c.bold) col.setFontWeight(&#x27;bold&#x27;);
+        if (c.list) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(c.list, true).setAllowInvalid(true).build());
+      });
+      rows.forEach(function (row, i) { if (d.tallCol) sh.setRowHeight(first + i, String(row[d.tallCol - 1]).length &gt; 110 ? 44 : 30); });
+      if (d.statusCol) {
+        var sr = sh.getRange(first, d.statusCol, n, 1);
+        sr.setFontWeight(&#x27;bold&#x27;).setHorizontalAlignment(&#x27;center&#x27;);
+        var rules = sh.getConditionalFormatRules();
+        Object.keys(d.statusColors || {}).forEach(function (t) {
+          var cl = d.statusColors[t];
+          rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(t).setBackground(cl[0]).setFontColor(cl[1]).setRanges([sr]).build());
+        });
+        sh.setConditionalFormatRules(rules);
+      }
+    }
+
+    /* totals */
+    sh.getRange(tr, 1, 1, N).setBackground(CREAM).setFontWeight(&#x27;bold&#x27;).setBorder(true, null, true, null, null, null, TER, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+    sh.getRange(tr, 1).setValue(n).setHorizontalAlignment(&#x27;center&#x27;);
+    sh.getRange(tr, 2).setValue(&#x27;TOTAL&#x27;);
+    if (n) C.forEach(function (c, k) {
+      if (!c.sum) return;
+      sh.getRange(tr, k + 1).setFormula(&#x27;=SUM(&#x27; + L(k + 1) + first + &#x27;:&#x27; + L(k + 1) + last + &#x27;)&#x27;).setNumberFormat(c.fmt === &#x27;days&#x27; ? &#x27;0.##&#x27; : &#x27;#,##0.00;(#,##0.00);&quot;-&quot;&#x27;);
+    });
+    sh.setRowHeight(tr, 26);
+
+    /* signatures */
+    var sgr = tr + 3;
+    (d.sign || []).forEach(function (x) {
+      sh.getRange(sgr, x[0]).setValue(x[1]).setFontWeight(&#x27;bold&#x27;);
+      sh.getRange(sgr + 2, x[0]).setValue(&#x27;Signature: ______________________&#x27;).setFontColor(&#x27;#5D5750&#x27;);
+      sh.getRange(sgr + 3, x[0]).setValue(&#x27;Date: ___________&#x27;).setFontColor(&#x27;#5D5750&#x27;);
+    });
+    sh.setFrozenRows(HR);
+    sh.setFrozenColumns(2);
+    SpreadsheetApp.flush();
+
+    /* export */
+    var opt = { headers: { Authorization: &#x27;Bearer &#x27; + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+    var base = &#x27;https://docs.google.com/spreadsheets/d/&#x27; + ss.getId() + &#x27;/export?&#x27;;
+    var rx = UrlFetchApp.fetch(base + &#x27;format=xlsx&#x27;, opt);
+    if (rx.getResponseCode() !== 200) throw new Error(&#x27;Excel export failed (&#x27; + rx.getResponseCode() + &#x27;)&#x27;);
+    var rp = UrlFetchApp.fetch(base + &#x27;format=pdf&amp;gid=&#x27; + sh.getSheetId() + &#x27;&amp;size=A4&amp;portrait=false&amp;fitw=true&amp;gridlines=false&amp;printtitle=false&amp;sheetnames=false&amp;pagenum=CENTER&amp;fzr=false&amp;top_margin=0.4&amp;bottom_margin=0.4&amp;left_margin=0.3&amp;right_margin=0.3&amp;horizontal_alignment=CENTER&#x27;, opt);
+    if (rp.getResponseCode() !== 200) throw new Error(&#x27;PDF export failed (&#x27; + rp.getResponseCode() + &#x27;)&#x27;);
+    var xb = rx.getBlob().setName(fileName + &#x27;.xlsx&#x27;), pb = rp.getBlob().setName(fileName + &#x27;.pdf&#x27;);
+    var folder = hrFolder_([&#x27;Payroll&#x27;, month, &#x27;Payroll report&#x27;]);
+    [fileName + &#x27;.xlsx&#x27;, fileName + &#x27;.pdf&#x27;].forEach(function (nm) { var old = folder.getFilesByName(nm); while (old.hasNext()) old.next().setTrashed(true); });
+    var xf = folder.createFile(xb), pf = folder.createFile(pb);
+    return JSON.stringify({ name: fileName, xlsxUrl: xf.getUrl(), pdfUrl: pf.getUrl(), folderUrl: folder.getUrl(),
+      xlsxB64: Utilities.base64Encode(xb.getBytes()), pdfB64: Utilities.base64Encode(pb.getBytes()) });
+  } finally {
+    try { DriveApp.getFileById(ss.getId()).setTrashed(true); } catch (x) {}
+  }
+}
+
+</textarea>
+<script>document.getElementById('c').onclick=async()=>{const t=document.getElementById('t');try{await navigator.clipboard.writeText(t.value);}catch(e){t.focus();t.select();document.execCommand('copy');}document.getElementById('ok').textContent='Copied ✓';};</script>
+</body></html>
