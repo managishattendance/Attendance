@@ -404,12 +404,14 @@ async function vPay(){
       <div class="stat"><span class="eyebrow">Approved</span><b>${nAppr}</b></div>
       <div class="stat"><span class="eyebrow">Paid</span><b>${items.filter(x=>x.p.status==='final').length}</b>${(()=>{const pd=items.reduce((a,x)=>a+(x.p.payMode?payParts(x.p,x.c).pending:0),0);return pd>0?`<span class="small" style="color:#e0a33a">Pending ${money(pd)} AED</span>`:'';})()}</div>
     </div>
-    <div class="row-btns"><button class="btn primary" id="pAll" ${nAppr?'':'disabled'}>Run payroll for approved (${nAppr})</button><button class="btn primary" id="pXls">📊 Payroll Excel + PDF</button><button class="btn" id="pSig">✍️ Signatures</button><button class="btn" id="pExport">Export to Google Sheet</button></div>
+    <div class="row-btns"><button class="btn primary" id="pAll" ${nAppr?'':'disabled'}>Run payroll for approved (${nAppr})</button><button class="btn primary" id="pXls">📊 Payroll Excel + PDF</button><button class="btn" id="pSig">✍️ Signatures</button><button class="btn" id="pSync">🔄 Update from Excel</button><button class="btn" id="pExport">Export to Google Sheet</button></div>
     <div class="list">${items.map(({s,p,c})=>`<button class="item" data-sid="${s.id}"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.position||'')} · ${esc(s.site||'')}${s.attId?` · ${c.worked} h worked`:' · manual entry'}${c.extraH?` · <b>${c.extraH} h extra</b>`:''}${c.absDed.length?` · ${c.absDed.length} absence(s)`:''}${alwFor(s.id,MONTH).length?` · allowance ${money(alwFor(s.id,MONTH).reduce((a,x)=>a+(+x.amount||0),0))}`:''}</div></div><div class="r"><span class="money">${money(c.net)} AED</span>${p.payMode&&payParts(p,c).pending>0?`<span class="chip warn">Pending ${money(payParts(p,c).pending)}</span>`:''}${c.holPending?'<span class="chip warn">Holiday: decide</span>':''}<span class="chip ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>${p.sig?'<span class="chip ok">✍ Signed</span>':''}</div></button>`).join('')||'<div class="empty">No staff yet. Add them in the Staff tab.</div>'}</div>`);
   $('#main').querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>openPay(b.dataset.sid));
   $('#pAll').onclick=async()=>{const ap=items.filter(x=>x.p.status==='approved');for(const x of ap)await finalize(x.p);toast(ap.length+' payroll(s) done');vPay();};
   $('#pXls').onclick=()=>payrollReport(items);
   $('#pSig').onclick=()=>openRptSigs();
+  $('#pSync').onclick=e=>syncFromExcel(e.currentTarget);
+  if(!vPay.auto||vPay.auto!==MONTH){vPay.auto=MONTH;importReport({silent:true}).then(r=>{if(r&&r.n){toast(r.n+' staff updated from your Excel changes');render();}});}
   $('#pExport').onclick=async()=>{
     const rows=[['Name','Position','Site','Basic','Allowance (paid separately)','Hours worked','Extra hours','Extra pay','Additions','Absences (days)','Absence deduction','Lateness deduction','Advances','Other deductions','Gross','Total deductions','Net','Status']];
     items.forEach(({s,p,c})=>rows.push([s.name,s.position||'',s.site||'',c.basic,c.allow,c.worked,c.extraH,c.extraPay,c.addSum,c.absDed.length,c.absAmt,c.lateAmt,c.advAmt,c.dedSum,c.gross,c.dedTotal,c.net,STATUS[p.status][0]]));
@@ -465,7 +467,9 @@ function payrollReportRows(items){
     for(const a of p.adds)R.push(`${clean(a.label)} (given by the company)`);
     if(p.payMode&&pp.pending>0)R.push('Partially paid, rest pending');
     const reason=R.filter(Boolean).map((x,k)=>(k+1)+'. '+x).join('\n');
-    return [i+1,s.name,s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,reason,s.payMethod||'','',dedParts,bonusParts,(p.sig&&p.sig.img)||''];
+    const out=[i+1,s.name,s.site||'',s.visa||'',+c.fullBasic||0,nonWork,exc.length,actual,+c.worked||0,+c.dayRate||0,netBefore,c.advAmt,ded,bonus,'',paid,'',status,reason,s.payMethod||'','',dedParts,bonusParts,(p.sig&&p.sig.img)||''];
+    if(p.rpt)for(const k in p.rpt)out[+k]=p.rpt[k];
+    return out;
   });
 }
 async function payrollReport(items){
@@ -477,6 +481,7 @@ async function payrollReport(items){
   const sgNow=rptSigs(MONTH);const nStaffSig=items.filter(x=>x.p.sig&&x.p.sig.img).length;
   sheet('Check before creating the Excel',`<div class="notice">✍️ Signatures: ${RPT_SIGNERS.map(([k,,n])=>n+(sgNow[k]?' ✓':' –')).join(' · ')} <button class="btn sm" id="rvSig">Sign now</button><br>
     <label class="small"><input type="checkbox" id="rvStaffSig" ${RPT_STAFFSIG?'checked':''}> Add staff signatures from their payslips (${nStaffSig}/${items.length} signed)</label></div>
+    ${items.some(x=>x.p.rpt)?`<div class="notice">Some values come from your changes in the Excel. <button class="btn sm" id="rvReset">Use Managish HR values again</button></div>`:''}
     <div class="small muted">Everything is filled automatically from the payroll. You can change any value or reason by hand – it only changes this Excel / PDF (the visa is also saved in the staff file).</div>
     <datalist id="rvVisa">${visas.map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="rvStat">${RPT_STATUS.map(v=>`<option value="${v}">`).join('')}</datalist><datalist id="rvPay">${RPT_PAY.map(v=>`<option value="${v}">`).join('')}</datalist>
     ${rows.map((r,i)=>`<details class="block" style="padding:10px 0"><summary style="cursor:pointer"><label onclick="event.stopPropagation()" style="margin-right:8px"><input type="checkbox" data-inc="${i}" ${(S().rptExclude??D.staff.filter(x=>/melissa/i.test(x.name||'')).map(x=>x.id)).includes(items[i].s.id)?'':'checked'}> In Excel</label><b>${esc(r[1])}</b> · <span id="rvNet${i}" class="money">${money(r[10]-r[11]-r[12]+r[13])}</span> AED</summary>
@@ -484,6 +489,7 @@ async function payrollReport(items){
       <div class="field"><label>Reason for deduction & other payments</label><textarea data-r="${i}" data-k="18" rows="6">${esc(r[18])}</textarea></div></details>`).join('')}`,
     `<button class="btn" id="rvX">Cancel</button><button class="btn primary" id="rvGo">📊 Create Excel + PDF</button>`,rows.length+' staff · '+esc(monthLabel(MONTH)));
   $('#rvX').onclick=closeSheet;
+  const rr=$('#rvReset');if(rr)rr.onclick=async()=>{const ch=items.filter(x=>x.p.rpt).map(x=>{x.p.rpt=null;return {kind:'pay',id:x.p.id,data:x.p};});try{await api('hrSaveMany',JSON.stringify(ch));}catch(e){}toast('Excel changes removed');payrollReport(items);};
   $('#rvSig').onclick=()=>openRptSigs(()=>payrollReport(items));
   $('#rvStaffSig').onchange=e=>{RPT_STAFFSIG=e.target.checked;};
   $('.sheet-b').querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const r=rows[+el.dataset.r],k=+el.dataset.k;r[k]=el.type==='number'?(el.value===''?0:+el.value):el.value;
@@ -522,19 +528,69 @@ async function makePayrollReport(items,rows){
     statusColors:{'Paid':['#DCEFD9','#2B7445'],'Partial paid':['#F7EBCF','#9A650A'],'Semi-paid':['#F7EBCF','#9A650A'],'Pending':['#F6DDE0','#A3283A'],'Not paid yet':['#F6DDE0','#A3283A'],'Draft':['#EDEBE6','#5D5750'],'Approved':['#E3ECF7','#2F5D8A']},
     sign:[[2,'Prepared by (Admin):  Lydia'],[10,'Checked by (Manager):  Ms. Melissa'],[17,'Approved by (CEO):  Mr. Ahmed']],logo:LOGO.split(',')[1],today:fmtDL(today())};
   let r;
-  try{try{r=JSON.parse(await api('hrPayrollReport3',MONTH,JSON.stringify(payload)));}
-    catch(e3){if(!/hrPayrollReport3|not found/i.test(String(e3&&e3.message||e3)))throw e3;r=JSON.parse(await api('hrPayrollReport2',MONTH,JSON.stringify(payload)));toast('Signatures need the new code (Code 1) – made without them');}}
+  const nf=e=>/not found|is not defined|hrPayrollReport/i.test(String(e&&e.message||e));
+  try{try{r=JSON.parse(await api('hrPayrollReport4',MONTH,JSON.stringify(payload)));}
+    catch(e4){if(!nf(e4))throw e4;try{r=JSON.parse(await api('hrPayrollReport3',MONTH,JSON.stringify(payload)));}
+    catch(e3){if(!nf(e3))throw e3;r=JSON.parse(await api('hrPayrollReport2',MONTH,JSON.stringify(payload)));toast('Signatures need the new code – made without them');}}}
   catch(e){const m=String(e&&e.message||e);sheet('Payroll Excel + PDF',`<div class="notice bad">${/not found|hrPayrollReport2/i.test(m)?'This button needs the new server code (Code 1) pasted once in Apps Script, then run <b>hrAuthorize</b> once and Deploy › Manage deployments › Edit › New version.':esc(m)}</div>`);return;}
+  if(r.liveUrl){const st=S();st.rptSync=st.rptSync||{};st.rptSync[MONTH]=new Date().toISOString();try{await saveSettings();}catch(e){}}
+  showReport(r);
+}
+function showReport(r,fromSheet){
   const file=(b64,name,type)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],name,{type});};
   const fx=file(r.xlsxB64,r.name+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   const fp=file(r.pdfB64,r.name+'.pdf','application/pdf');
-  sheet('Payroll Excel + PDF',`<div class="notice ok">Saved in Google Drive › Managish HR › Payroll › ${esc(MONTH)} › Payroll report</div>
-    <div class="row-btns" style="flex-wrap:wrap"><a class="btn" href="${esc(r.xlsxUrl)}" target="_blank" rel="noopener">Open Excel</a><a class="btn" href="${esc(r.pdfUrl)}" target="_blank" rel="noopener">Open PDF</a><a class="btn" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Drive folder</a></div>
+  sheet('Payroll Excel + PDF',`<div class="notice ok">${fromSheet?'New Excel + PDF made from your changes in the sheet. ':''}Saved in Google Drive › Managish HR › Payroll › ${esc(MONTH)} › Payroll report</div>
+    ${r.liveUrl?`<a class="btn primary" href="${esc(r.liveUrl)}" target="_blank" rel="noopener">✏️ Edit the Excel (live sheet)</a>
+    <div class="small muted">Change anything there (status, paid, payment method, visa, site, reasons, amounts). Your changes come back into Managish HR by themselves when you open Payroll, and you can make a new PDF from them.</div>`:''}
+    <div class="row-btns" style="flex-wrap:wrap"><a class="btn" href="${esc(r.xlsxUrl)}" target="_blank" rel="noopener">Open Excel file</a><a class="btn" href="${esc(r.pdfUrl)}" target="_blank" rel="noopener">Open PDF</a><a class="btn" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Drive folder</a></div>
     <div class="row-btns" style="flex-wrap:wrap"><button class="btn wa" id="shPdf">📄 Send PDF (WhatsApp)</button><button class="btn wa" id="shXls">📊 Send Excel (WhatsApp)</button></div>
     <div class="small muted">If sharing does not open, the file is downloaded – send it from the Files app.</div>`);
   const share=async f=>{try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return;}}catch(e){if(e&&e.name==='AbortError')return;}
     try{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Downloaded – share it from the Files app');}catch(e){toast('Use “Open PDF / Open Excel” then share from Drive');}};
   $('#shPdf').onclick=()=>share(fp);$('#shXls').onclick=()=>share(fx);
+}
+
+/* ===== two-way: read the changes made in the payroll sheet back into Managish HR ===== */
+const RPT_NUMK=[4,5,6,7,8,9,10,11,12,13,15];
+async function importReport(opts={}){
+  let res;try{res=JSON.parse(await api('hrReadReport',MONTH));}catch(e){if(!opts.silent)toast(/not found|is not defined|hrReadReport/i.test(String(e.message||e))?'This needs the new code (Report4) pasted once':'Could not read the Excel: '+(e.message||e));return null;}
+  if(!res||res.none){if(!opts.silent)toast('No payroll Excel for '+monthLabel(MONTH)+' yet');return null;}
+  const st=S();st.rptSync=st.rptSync||{};if(opts.silent&&st.rptSync[MONTH]&&res.updated<=st.rptSync[MONTH])return null;
+  const V=res.values;const hi=V.findIndex(r=>r[1]==='Employee name');if(hi<0)return null;
+  const H=V[hi];const col=t=>H.findIndex(h=>String(h).trim().toLowerCase().startsWith(t));
+  const ix={site:col('site'),visa:col('visa'),status:col('status'),paid:col('paid ('),method:col('payment method'),reason:col('reason')};
+  const num=v=>{const t=String(v);const x=parseFloat(t.replace(/[^0-9.\-]/g,''));return isNaN(x)?0:(/\(/.test(t)?-Math.abs(x):x);};
+  const list=D.staff.filter(s=>!s.noPayroll);const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
+  const autoRows=payrollReportRows(items.map(x=>({...x,p:{...x.p,rpt:null}})));
+  const chS=[],chP=[];let n=0;
+  for(let r=hi+1;r<V.length;r++){const row=V[r];const name=String(row[1]||'').trim();if(!name||name==='TOTAL')continue;
+    const k=items.findIndex(x=>x.s.name===name);if(k<0)continue;const {s,p}=items[k];const auto=autoRows[k];let sc=false,pc=false;
+    const setS=(f,v)=>{v=String(v||'').trim();if(v&&(s[f]||'')!==v){s[f]=v;sc=true;}};
+    if(ix.site>=0)setS('site',row[ix.site]);if(ix.visa>=0)setS('visa',row[ix.visa]);if(ix.method>=0)setS('payMethod',row[ix.method]);
+    const rpt={};
+    for(const c of RPT_NUMK){if(c>=row.length)continue;const v=num(row[c]);if(Math.abs(v-(+auto[c]||0))>0.009)rpt[c]=v;}
+    if(ix.reason>=0){const t=String(row[ix.reason]||'').trim();if(t.replace(/\s+/g,' ')!==String(auto[18]||'').trim().replace(/\s+/g,' '))rpt[18]=t;}
+    if(ix.status>=0){const t=String(row[ix.status]||'').trim();if(t&&t!==auto[17]){rpt[17]=t;
+      if(/^paid$/i.test(t)&&p.payMode!=='all'){p.payMode='all';pc=true;}
+      if(/not paid|pending|draft/i.test(t)&&p.payMode){p.payMode='';pc=true;}}}
+    const was=JSON.stringify(p.rpt||{}),now=JSON.stringify(rpt);if(was!==now){p.rpt=Object.keys(rpt).length?rpt:null;pc=true;}
+    if(sc)chS.push(s);if(pc)chP.push(p);if(sc||pc)n++;}
+  const all=[...chS.map(x=>({kind:'staff',id:x.id,data:x})),...chP.map(x=>({kind:'pay',id:x.id,data:x}))];
+  if(all.length){try{await api('hrSaveMany',JSON.stringify(all));}catch(e){for(const a of all){try{await save(a.kind,a.data);}catch(e2){}}}}
+  st.rptSync[MONTH]=res.updated;try{await saveSettings();}catch(e){}
+  return {n,url:res.url};
+}
+async function syncFromExcel(btn){
+  if(btn){btn.disabled=true;btn.textContent='Reading the Excel…';}
+  const r=await importReport();if(btn){btn.disabled=false;btn.textContent='🔄 Update from Excel';}
+  if(!r)return;
+  sheet('Update from Excel',`<div class="notice ok">${r.n?r.n+' staff updated from your changes in the Excel.':'No new changes found in the Excel.'}</div>
+    <div class="small muted">Status “Paid” in the Excel marks the payroll as paid here. Site, visa and payment method go into the staff files. Amounts and reasons you changed are kept for the Excel / PDF.</div>`,
+    `<button class="btn" id="syX">Close</button><button class="btn primary" id="syPdf">📄 New Excel + PDF from my changes</button>`);
+  $('#syX').onclick=()=>{closeSheet();render();};
+  $('#syPdf').onclick=async()=>{const b=$('#syPdf');b.disabled=true;b.textContent='Making…';
+    try{showReport(JSON.parse(await api('hrExportLiveReport',MONTH)),true);}catch(e){b.disabled=false;b.textContent='📄 New Excel + PDF from my changes';toast('Error: '+(e.message||e));}};
 }
 function sheet(title,body,foot,sub){
   $('#sheetRoot').innerHTML=`<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="sheet-h"><div style="min-width:0"><h2>${esc(title)}</h2>${sub?`<div class="small muted">${sub}</div>`:''}</div><button class="btn ghost sm" id="shX">Close</button></div><div class="sheet-b">${body}</div>${foot?`<div class="sheet-f">${foot}</div>`:''}</div></div>`;
@@ -1431,7 +1487,7 @@ const DEMO=(()=>{
     hrAttendance:(f,to)=>JSON.stringify(genAtt(f,to)),
     hrUpload:(n,t,f)=>JSON.stringify({fileId:'demo',url:'#',name:f}),hrTrash:()=>'ok',
     hrFolderLink:()=>'https://drive.google.com/',hrDrive:(p)=>JSON.stringify({url:'https://drive.google.com/',folders:JSON.parse(p).length?[]:[{name:'Payroll',count:2},{name:'Staff',count:5}],files:[]}),hrMakePdf:()=>{throw new Error('PDF available once installed in Google');},
-    hrExport:()=>{throw new Error('Export available once installed in Google');},hrScheduleSave:()=>'ok',hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},hrPayrollReport2:()=>{throw new Error('Payroll Excel available once installed in Google');},
+    hrExport:()=>{throw new Error('Export available once installed in Google');},hrScheduleSave:()=>'ok',hrPayrollReport:()=>{throw new Error('Payroll Excel available once installed in Google');},hrPayrollReport2:()=>{throw new Error('Payroll Excel available once installed in Google');},hrReadReport:()=>JSON.stringify({none:true}),
     hrSetupAlerts:()=>{throw new Error('Alerts available once installed in Google');}
   };
 })();

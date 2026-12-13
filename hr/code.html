@@ -1,16 +1,16 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Managish HR – new code</title>
 <style>body{font:16px system-ui,sans-serif;margin:0;padding:20px;background:#f6f7f4;color:#1b211c}h1{font-size:22px}.b{background:#2f5d3a;color:#fff;border:0;border-radius:12px;font:600 18px system-ui;padding:14px 22px}textarea{width:100%;height:55vh;margin-top:12px;font:12px ui-monospace,Menlo,monospace}#ok{margin-left:10px;font-weight:600;color:#2f5d3a}ol{padding-left:20px}</style></head><body>
-<h1>Managish HR – file “Report3” (signatures)</h1>
-<ol><li>Tap <b>Copy</b>.</li><li>In Apps Script, next to <b>Files</b> tap <b>+</b> › <b>Script</b> › name it <b>Report3</b>.</li><li>Delete what is inside the new file, paste, tap 💾.</li><li>Deploy › Manage deployments › <b>Managish HR</b> › ✏️ › New version › Deploy.</li></ol>
-<p>Do not touch HRServer.gs.</p>
+<h1>Managish HR – file “Report4” (edit the Excel, both ways)</h1>
+<ol><li>Tap <b>Copy</b>.</li><li>In Apps Script, next to <b>Files</b> tap <b>+</b> › <b>Script</b> › name it <b>Report4</b>.</li><li>Delete what is inside the new file, paste, tap 💾.</li><li>Deploy › Manage deployments › <b>Managish HR</b> › ✏️ › New version › Deploy.</li></ol>
+<p>Do not touch HRServer.gs or Report3.gs.</p>
 <button class="b" id="c">Copy</button><span id="ok"></span>
-<textarea id="t" readonly>/* ---------- Payroll Excel + PDF v3: layout, row heights and pictures (signatures) all come from Managish HR ---------- */
-function hrPayrollReport3(month, json) {
+<textarea id="t" readonly>/* ---------- Payroll Excel + PDF v4: keeps a live Google Sheet you can edit; Managish HR reads your changes back ---------- */
+function hrPayrollReport4(month, json) {
   hrGuard_();
   var d = JSON.parse(json);
   var TER = &#x27;#B7674C&#x27;, CREAM = &#x27;#F6EBDD&#x27;, LINE = &#x27;#D9CFC4&#x27;;
   var fileName = &#x27;Managish Payroll &#x27; + d.monthLabel;
-  var ss = SpreadsheetApp.create(fileName);
+  var ss = SpreadsheetApp.create(fileName), keep = false;
   try {
     var sh = ss.getSheets()[0];
     sh.setName(&#x27;Payroll&#x27;);
@@ -105,13 +105,51 @@ function hrPayrollReport3(month, json) {
     if (rp.getResponseCode() !== 200) throw new Error(&#x27;PDF export failed (&#x27; + rp.getResponseCode() + &#x27;)&#x27;);
     var xb = rx.getBlob().setName(fileName + &#x27;.xlsx&#x27;), pb = rp.getBlob().setName(fileName + &#x27;.pdf&#x27;);
     var folder = hrFolder_([&#x27;Payroll&#x27;, month, &#x27;Payroll report&#x27;]);
-    [fileName + &#x27;.xlsx&#x27;, fileName + &#x27;.pdf&#x27;].forEach(function (nm) { var old = folder.getFilesByName(nm); while (old.hasNext()) old.next().setTrashed(true); });
+    [fileName + &#x27;.xlsx&#x27;, fileName + &#x27;.pdf&#x27;, fileName].forEach(function (nm) { var old = folder.getFilesByName(nm); while (old.hasNext()) { var o = old.next(); if (o.getId() !== ss.getId()) o.setTrashed(true); } });
     var xf = folder.createFile(xb), pf = folder.createFile(pb);
-    return JSON.stringify({ name: fileName, xlsxUrl: xf.getUrl(), pdfUrl: pf.getUrl(), folderUrl: folder.getUrl(),
+    DriveApp.getFileById(ss.getId()).moveTo(folder);
+    keep = true;
+    return JSON.stringify({ name: fileName, xlsxUrl: xf.getUrl(), pdfUrl: pf.getUrl(), liveUrl: ss.getUrl(), folderUrl: folder.getUrl(),
       xlsxB64: Utilities.base64Encode(xb.getBytes()), pdfB64: Utilities.base64Encode(pb.getBytes()) });
   } finally {
-    try { DriveApp.getFileById(ss.getId()).setTrashed(true); } catch (x) {}
+    if (!keep) { try { DriveApp.getFileById(ss.getId()).setTrashed(true); } catch (x) {} }
   }
+}
+
+/* the live Google Sheet of a month (the one you edit) */
+function hrLiveReport_(month) {
+  var folder = hrFolder_([&#x27;Payroll&#x27;, month, &#x27;Payroll report&#x27;]);
+  var it = folder.getFilesByType(MimeType.GOOGLE_SHEETS), best = null;
+  while (it.hasNext()) { var f = it.next(); if (!best || f.getLastUpdated() &gt; best.getLastUpdated()) best = f; }
+  return best;
+}
+
+/* Managish HR reads what you changed in the sheet */
+function hrReadReport(month) {
+  hrGuard_();
+  var f = hrLiveReport_(month);
+  if (!f) return JSON.stringify({ none: true });
+  var sh = SpreadsheetApp.openById(f.getId()).getSheets()[0];
+  return JSON.stringify({ name: f.getName(), url: f.getUrl(), updated: f.getLastUpdated().toISOString(), values: sh.getDataRange().getDisplayValues() });
+}
+
+/* new Excel + PDF made from the sheet as you edited it */
+function hrExportLiveReport(month) {
+  hrGuard_();
+  var f = hrLiveReport_(month);
+  if (!f) throw new Error(&#x27;No payroll sheet for this month yet&#x27;);
+  var ss = SpreadsheetApp.openById(f.getId()), sh = ss.getSheets()[0];
+  var opt = { headers: { Authorization: &#x27;Bearer &#x27; + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  var base = &#x27;https://docs.google.com/spreadsheets/d/&#x27; + f.getId() + &#x27;/export?&#x27;;
+  var rx = UrlFetchApp.fetch(base + &#x27;format=xlsx&#x27;, opt);
+  var rp = UrlFetchApp.fetch(base + &#x27;format=pdf&amp;gid=&#x27; + sh.getSheetId() + &#x27;&amp;size=A4&amp;portrait=false&amp;fitw=true&amp;gridlines=false&amp;printtitle=false&amp;sheetnames=false&amp;pagenum=CENTER&amp;fzr=false&amp;top_margin=0.4&amp;bottom_margin=0.4&amp;left_margin=0.3&amp;right_margin=0.3&amp;horizontal_alignment=CENTER&#x27;, opt);
+  if (rx.getResponseCode() !== 200 || rp.getResponseCode() !== 200) throw new Error(&#x27;Export failed&#x27;);
+  var name = f.getName(), folder = f.getParents().next();
+  var xb = rx.getBlob().setName(name + &#x27;.xlsx&#x27;), pb = rp.getBlob().setName(name + &#x27;.pdf&#x27;);
+  [name + &#x27;.xlsx&#x27;, name + &#x27;.pdf&#x27;].forEach(function (nm) { var old = folder.getFilesByName(nm); while (old.hasNext()) old.next().setTrashed(true); });
+  var xf = folder.createFile(xb), pf = folder.createFile(pb);
+  return JSON.stringify({ name: name, xlsxUrl: xf.getUrl(), pdfUrl: pf.getUrl(), liveUrl: f.getUrl(), folderUrl: folder.getUrl(),
+    xlsxB64: Utilities.base64Encode(xb.getBytes()), pdfB64: Utilities.base64Encode(pb.getBytes()) });
 }
 
 </textarea>
