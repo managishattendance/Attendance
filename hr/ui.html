@@ -795,7 +795,7 @@ function openSlip(sid){
   wireSharePdf('sShare',()=>slipHTML(sid),`Payslip ${monthLabel(p.month)} - ${s.name}.pdf`,`Payslip ${monthLabel(p.month)} – ${s.name}`);
   $('#sPdf').onclick=async()=>{const b=$('#sPdf');b.disabled=true;b.textContent='Creating…';
     try{const html=pdfDoc(slipHTML(sid));
-      const url=await api('hrMakePdf',html,s.name+' - Payslip '+p.month,p.month,'Payslips');toast('Saved in Drive › Payroll › '+p.month+' › Payslips');p.pdfUrl=url;await save('pay',p);
+      const url=await savePdf(html,s.name+' - Payslip '+p.month,'Payslips',p.month);p.pdfUrl=url;await save('pay',p);
       b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
@@ -888,7 +888,7 @@ function openAlwReceipt(id){
   wireSharePdf('wrShare',()=>alwHTML(a),`${a.type} ${monthLabel(a.month)} - ${s.name}.pdf`,`${a.type} – ${s.name}`);
   const sg=$('#wrSign');if(sg)sg.onclick=()=>openSign(s.name+' · '+a.type,`<div class="kv total"><span>${esc(a.type)} received</span><b class="num">${money(a.amount)} AED</b></div>`,async img=>{a.sig={img,at:new Date().toISOString()};await save('alw',a);toast('Signed ✓');if(TAB==='alw')render();openAlwReceipt(a.id);});
   $('#wrPdf').onclick=async()=>{const b=$('#wrPdf');b.disabled=true;b.textContent='Creating…';
-    try{const url=await api('hrMakePdf',pdfDoc(alwHTML(a)),s.name+' - '+a.type+' '+a.month,a.month,'Allowances');toast('Saved in Drive › Payroll › '+a.month+' › Allowances');b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    try{const url=await savePdf(pdfDoc(alwHTML(a)),s.name+' - '+a.type+' '+a.month,'Allowances',a.month);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 /* ---- Allowances tab ---- */
@@ -983,7 +983,7 @@ function openAdvReceipt(id){
   $('#arEdit').onclick=()=>openAdv(a.sid,a.id);
   const sg=$('#arSign');if(sg)sg.onclick=()=>openSign(s.name+' · Advance',`<div class="kv total"><span>Advance received</span><b class="num">${money(a.amount)} AED</b></div>`,async img=>{a.sig={img,at:new Date().toISOString()};await save('adv',a);toast('Signed ✓');openAdvReceipt(a.id);});
   $('#arPdf').onclick=async()=>{const b=$('#arPdf');b.disabled=true;b.textContent='Creating…';
-    try{const url=await api('hrMakePdf',pdfDoc(advHTML(a)),s.name+' - Advance '+a.date,a.date.slice(0,7),'Advances');toast('Saved in Drive › Payroll › '+a.date.slice(0,7)+' › Advances');a.pdfUrl=url;await save('adv',a);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    try{const url=await savePdf(pdfDoc(advHTML(a)),s.name+' - Advance '+a.date,'Advances',a.date.slice(0,7));a.pdfUrl=url;await save('adv',a);b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 
@@ -1126,7 +1126,7 @@ function showOffer(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=st
   wireSharePdf('ovShare',()=>offerHTML(c),`Offer letter - ${s.name}.pdf`,`Offer letter – ${s.name}`);
   const sg=$('#ovSign');if(sg)sg.onclick=()=>openSign(s.name+' · Offer letter','<div class="small">I accept this offer under the terms shown.</div>',async img=>{c.offer.sig={img,at:new Date().toISOString()};await save('case',c);toast('Signed ✓');showOffer(c.id);});
   $('#ovDrive').onclick=async()=>{const b=$('#ovDrive');b.disabled=true;b.textContent='Creating…';
-    try{const url=await api('hrMakePdf',pdfDoc(offerHTML(c)),s.name+' - Offer letter',(c.date||today()).slice(0,7),'Offer letters');toast('Saved in Drive › Payroll › '+(c.date||today()).slice(0,7)+' › Offer letters');b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    try{const url=await savePdf(pdfDoc(offerHTML(c)),s.name+' - Offer letter','Offer letters',(c.date||today()).slice(0,4));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 function openSettle(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=staffBy(c.sid)||{name:'?'};
@@ -1135,7 +1135,7 @@ function openSettle(id){const c=D.case.find(x=>x.id===id);if(!c)return;const s=s
   wireSharePdf('sShare2',()=>settleHTML(c),`Final settlement - ${s.name}.pdf`,`Final settlement – ${s.name}`);
   const sg=$('#sSign2');if(sg)sg.onclick=()=>openSign(s.name+' · Final settlement',`<div class="kv total"><span>Final settlement</span><b class="num">${money(settleCalc(c).total)} AED</b></div>`,async img=>{c.sig={img,at:new Date().toISOString()};await save('case',c);toast('Signed ✓');openSettle(c.id);});
   $('#sDrive2').onclick=async()=>{const b=$('#sDrive2');b.disabled=true;b.textContent='Creating…';
-    try{const url=await api('hrMakePdf',pdfDoc(settleHTML(c)),s.name+' - Final settlement',c.date.slice(0,7),'Final settlements');toast('Saved in Drive › Payroll › '+c.date.slice(0,7)+' › Final settlements');b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    try{const url=await savePdf(pdfDoc(settleHTML(c)),s.name+' - Final settlement','Final settlements',c.date.slice(0,4));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
     catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 
@@ -1244,17 +1244,30 @@ function openDoc(sid,id){
 }
 
 
+
+/* ===== Drive folders: one folder per kind of document, then one per month/year ===== */
+const DRIVE_FOLDERS=[['Payroll','Payroll Excel + PDF of each month (YYYY-MM)'],['Payslips','Payslips of the staff (YYYY-MM)'],['Advances','Advance receipts (YYYY-MM)'],['Allowances','Allowance vouchers (YYYY-MM)'],['Offer letters','Offer letters (by year)'],['Final settlements','Final settlements (by year)'],['Staff','Documents of each staff member (passport, visa, health card…)']];
+async function savePdf(html,name,kind,period){
+  let url;
+  try{url=await api('hrMakePdf2',html,name,JSON.stringify([kind,period]));}
+  catch(e){if(!/not found|is not defined|hrMakePdf2/i.test(String(e&&e.message||e)))throw e;url=await api('hrMakePdf',html,name,period,kind);toast('Saved in Drive › Payroll › '+period+' › '+kind);return url;}
+  toast('Saved in Drive › '+kind+' › '+period);return url;
+}
 /* ================= DRIVE (Google Drive › Managish HR) ================= */
 let DRV={path:[],q:''};
 async function vDrive(){
   const path=DRV.path;
   const crumbs=[['Managish HR',0],...path.map((n,i)=>[n,i+1])];
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Google Drive</div><h2>Drive</h2></div><span class="row-btns" id="dvTop"></span></div>
-    <div class="small muted">Every PDF you save with “Save to Drive” lands here automatically, sorted by month and type.</div>
+    <div class="small muted">Every PDF you save lands here automatically: one folder per kind of document (Payroll, Payslips, Advances, Allowances, Offer letters, Final settlements, Staff), then one folder per month.</div>
+    ${!path.length?`<div class="row-btns"><button class="btn sm" id="dvOrg">🗂️ Put old files in the right folders</button></div>`:''}
     <div class="row-btns" style="flex-wrap:wrap">${crumbs.map(([n,i],k)=>k===crumbs.length-1?`<b>${esc(n)}</b>`:`<button class="btn sm" data-cr="${i}">${esc(n)}</button><span class="muted">›</span>`).join(' ')}</div>
     <div class="field"><input id="dvQ" placeholder="Search in this folder…" value="${esc(DRV.q)}"></div>
     <div id="dvList" class="list"><div class="empty">Loading…</div></div>`;
   $('#main').querySelectorAll('[data-cr]').forEach(b=>b.onclick=()=>{DRV.path=path.slice(0,+b.dataset.cr);DRV.q='';vDrive();});
+  const og=$('#dvOrg');if(og)og.onclick=async()=>{og.disabled=true;og.textContent='Organising…';
+    try{const n=await api('hrOrganizeDrive');toast((+n||0)+' file(s) moved into their folders');vDrive();}
+    catch(e){og.disabled=false;og.textContent='🗂️ Put old files in the right folders';toast(/not found|is not defined|hrOrganizeDrive/i.test(String(e.message||e))?'This needs the new code (Report4) pasted once':'Error: '+(e.message||e));}};
   let r;
   try{r=JSON.parse(await api('hrDrive',JSON.stringify(path)));}
   catch(e){

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Managish HR – new code</title>
 <style>body{font:16px system-ui,sans-serif;margin:0;padding:20px;background:#f6f7f4;color:#1b211c}h1{font-size:22px}.b{background:#2f5d3a;color:#fff;border:0;border-radius:12px;font:600 18px system-ui;padding:14px 22px}textarea{width:100%;height:55vh;margin-top:12px;font:12px ui-monospace,Menlo,monospace}#ok{margin-left:10px;font-weight:600;color:#2f5d3a}ol{padding-left:20px}</style></head><body>
-<h1>Managish HR – file “Report4” (edit the Excel, both ways)</h1>
+<h1>Managish HR – file “Report4” (Excel both ways + Drive folders)</h1>
 <ol><li>Tap <b>Copy</b>.</li><li>In Apps Script, next to <b>Files</b> tap <b>+</b> › <b>Script</b> › name it <b>Report4</b>.</li><li>Delete what is inside the new file, paste, tap 💾.</li><li>Deploy › Manage deployments › <b>Managish HR</b> › ✏️ › New version › Deploy.</li></ol>
 <p>Do not touch HRServer.gs or Report3.gs.</p>
 <button class="b" id="c">Copy</button><span id="ok"></span>
@@ -104,7 +104,7 @@ function hrPayrollReport4(month, json) {
     var rp = UrlFetchApp.fetch(base + &#x27;format=pdf&amp;gid=&#x27; + sh.getSheetId() + &#x27;&amp;size=A4&amp;portrait=false&amp;fitw=true&amp;gridlines=false&amp;printtitle=false&amp;sheetnames=false&amp;pagenum=CENTER&amp;fzr=false&amp;top_margin=0.4&amp;bottom_margin=0.4&amp;left_margin=0.3&amp;right_margin=0.3&amp;horizontal_alignment=CENTER&#x27;, opt);
     if (rp.getResponseCode() !== 200) throw new Error(&#x27;PDF export failed (&#x27; + rp.getResponseCode() + &#x27;)&#x27;);
     var xb = rx.getBlob().setName(fileName + &#x27;.xlsx&#x27;), pb = rp.getBlob().setName(fileName + &#x27;.pdf&#x27;);
-    var folder = hrFolder_([&#x27;Payroll&#x27;, month, &#x27;Payroll report&#x27;]);
+    var folder = hrFolder_([&#x27;Payroll&#x27;, month]);
     [fileName + &#x27;.xlsx&#x27;, fileName + &#x27;.pdf&#x27;, fileName].forEach(function (nm) { var old = folder.getFilesByName(nm); while (old.hasNext()) { var o = old.next(); if (o.getId() !== ss.getId()) o.setTrashed(true); } });
     var xf = folder.createFile(xb), pf = folder.createFile(pb);
     DriveApp.getFileById(ss.getId()).moveTo(folder);
@@ -118,7 +118,7 @@ function hrPayrollReport4(month, json) {
 
 /* the live Google Sheet of a month (the one you edit) */
 function hrLiveReport_(month) {
-  var folder = hrFolder_([&#x27;Payroll&#x27;, month, &#x27;Payroll report&#x27;]);
+  var folder = hrFolder_([&#x27;Payroll&#x27;, month]);
   var it = folder.getFilesByType(MimeType.GOOGLE_SHEETS), best = null;
   while (it.hasNext()) { var f = it.next(); if (!best || f.getLastUpdated() &gt; best.getLastUpdated()) best = f; }
   return best;
@@ -152,6 +152,45 @@ function hrExportLiveReport(month) {
     xlsxB64: Utilities.base64Encode(xb.getBytes()), pdfB64: Utilities.base64Encode(pb.getBytes()) });
 }
 
+
+
+/* save a PDF in its own folder, e.g. [&quot;Advances&quot;,&quot;2026-12&quot;] */
+function hrMakePdf2(html, fileName, pathJson) {
+  hrGuard_();
+  var folder = hrFolder_(JSON.parse(pathJson));
+  var old = folder.getFilesByName(fileName + &#x27;.pdf&#x27;);
+  while (old.hasNext()) old.next().setTrashed(true);
+  var pdf = Utilities.newBlob(html, &#x27;text/html&#x27;, &#x27;doc.html&#x27;).getAs(&#x27;application/pdf&#x27;).setName(fileName + &#x27;.pdf&#x27;);
+  return folder.createFile(pdf).getUrl();
+}
+
+/* move the files saved before into their own folders (Payslips, Advances, Allowances...) */
+function hrOrganizeDrive() {
+  hrGuard_();
+  var moved = 0, pay = hrFolder_([&#x27;Payroll&#x27;]);
+  var kindOf = function (name) {
+    if (/ - Payslip /i.test(name)) return &#x27;Payslips&#x27;;
+    if (/ - Advance /i.test(name)) return &#x27;Advances&#x27;;
+    if (/ - Offer letter/i.test(name)) return &#x27;Offer letters&#x27;;
+    if (/ - Final settlement/i.test(name)) return &#x27;Final settlements&#x27;;
+    if (/^Managish Payroll /i.test(name)) return &#x27;Payroll&#x27;;
+    return &#x27;Allowances&#x27;;
+  };
+  var walk = function (folder, month) {
+    var files = folder.getFiles();
+    while (files.hasNext()) {
+      var f = files.next(), k = kindOf(f.getName());
+      var period = (k === &#x27;Offer letters&#x27; || k === &#x27;Final settlements&#x27;) ? month.slice(0, 4) : month;
+      var target = hrFolder_([k, period]);
+      if (target.getId() !== folder.getId()) { f.moveTo(target); moved++; }
+    }
+    var subs = folder.getFolders();
+    while (subs.hasNext()) { var sf = subs.next(); walk(sf, month); if (!sf.getFiles().hasNext() &amp;&amp; !sf.getFolders().hasNext()) sf.setTrashed(true); }
+  };
+  var months = pay.getFolders();
+  while (months.hasNext()) { var m = months.next(); if (/^\d{4}-\d{2}$/.test(m.getName())) walk(m, m.getName()); }
+  return moved;
+}
 </textarea>
 <script>document.getElementById('c').onclick=async()=>{const t=document.getElementById('t');try{await navigator.clipboard.writeText(t.value);}catch(e){t.focus();t.select();document.execCommand('copy');}document.getElementById('ok').textContent='Copied ✓';};</script>
 </body></html>
