@@ -453,7 +453,7 @@ async function payrollReport(items){
   const visas=[...new Set(['Managish','Fayrooz','Gofer','NA',...D.staff.map(x=>x.visa).filter(Boolean)])];
   sheet('Check before creating the Excel',`<div class="small muted">Everything is filled automatically from the payroll. You can change any value or reason by hand – it only changes this Excel / PDF (the visa is also saved in the staff file).</div>
     <datalist id="rvVisa">${visas.map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="rvStat">${RPT_STATUS.map(v=>`<option value="${v}">`).join('')}</datalist><datalist id="rvPay">${RPT_PAY.map(v=>`<option value="${v}">`).join('')}</datalist>
-    ${rows.map((r,i)=>`<details class="block" style="padding:10px 0"><summary style="cursor:pointer"><b>${esc(r[1])}</b> · <span id="rvNet${i}" class="money">${money(r[10]-r[11]-r[12]+r[13])}</span> AED</summary>
+    ${rows.map((r,i)=>`<details class="block" style="padding:10px 0"><summary style="cursor:pointer"><label onclick="event.stopPropagation()" style="margin-right:8px"><input type="checkbox" data-inc="${i}" ${(S().rptExclude??D.staff.filter(x=>/melissa/i.test(x.name||'')).map(x=>x.id)).includes(items[i].s.id)?'':'checked'}> In Excel</label><b>${esc(r[1])}</b> · <span id="rvNet${i}" class="money">${money(r[10]-r[11]-r[12]+r[13])}</span> AED</summary>
       <div class="grid2" style="margin-top:8px">${F.map(([k,l,t,dl])=>`<div class="field"><label>${l}</label><input data-r="${i}" data-k="${k}" ${t==='num'?'type="number" step="0.01" inputmode="decimal"':''} ${dl?`list="${dl}"`:''} value="${esc(r[k])}"></div>`).join('')}</div>
       <div class="field"><label>Reason for deduction & other payments</label><textarea data-r="${i}" data-k="18" rows="3">${esc(r[18])}</textarea></div></details>`).join('')}`,
     `<button class="btn" id="rvX">Cancel</button><button class="btn primary" id="rvGo">📊 Create Excel + PDF</button>`,rows.length+' staff · '+esc(monthLabel(MONTH)));
@@ -461,8 +461,12 @@ async function payrollReport(items){
   $('.sheet-b').querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const r=rows[+el.dataset.r],k=+el.dataset.k;r[k]=el.type==='number'?(el.value===''?0:+el.value):el.value;
     if([10,11,12,13].includes(k))$('#rvNet'+el.dataset.r).textContent=money(r[10]-r[11]-r[12]+r[13]);});
   await new Promise(res=>$('#rvGo').onclick=res);
+  const inc=[...$('.sheet-b').querySelectorAll('[data-inc]')].map(c=>c.checked);
+  const st=S();st.rptExclude=items.filter((x,i)=>!inc[i]).map(x=>x.s.id);try{await api('hrSave','settings','main',JSON.stringify(st));}catch(e){}
   for(const [i,{s}] of items.entries()){const v=String(rows[i][3]||'').trim();if(v!==(s.visa||'')){s.visa=v;try{await save('staff',s);}catch(e){}}}
-  return makePayrollReport(items,rows);
+  const keepI=items.map((x,i)=>i).filter(i=>inc[i]);if(!keepI.length)return toast('No staff selected');
+  const items2=keepI.map(i=>items[i]),rows2=keepI.map((i,k)=>{const r=rows[i].slice();r[0]=k+1;return r;});
+  return makePayrollReport(items2,rows2);
 }
 async function makePayrollReport(items,rows){
   const notReady=items.filter(x=>x.p.status==='draft').length;
