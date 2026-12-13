@@ -1,10 +1,11 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Managish HR – new code</title>
-<style>body{font:16px system-ui,sans-serif;margin:0;padding:20px;background:#f6f7f4;color:#1b211c}h1{font-size:22px}.b{background:#2f5d3a;color:#fff;border:0;border-radius:12px;font:600 18px system-ui;padding:14px 22px}textarea{width:100%;height:55vh;margin-top:12px;font:12px ui-monospace,Menlo,monospace}#ok{margin-left:10px;font-weight:600;color:#2f5d3a}</style></head><body>
-<h1>Managish HR – code “Report2” (13 Dec)</h1>
-<p>1. Tap <b>Copy</b>. 2. In Apps Script tap <b>Files +</b> › <b>Script</b> › name it <b>Report2</b>. 3. Delete what is inside, paste, save. 4. Deploy › Manage deployments › Managish HR › ✏️ › New version › Deploy.</p>
+<style>body{font:16px system-ui,sans-serif;margin:0;padding:20px;background:#f6f7f4;color:#1b211c}h1{font-size:22px}.b{background:#2f5d3a;color:#fff;border:0;border-radius:12px;font:600 18px system-ui;padding:14px 22px}textarea{width:100%;height:55vh;margin-top:12px;font:12px ui-monospace,Menlo,monospace}#ok{margin-left:10px;font-weight:600;color:#2f5d3a}ol{padding-left:20px}</style></head><body>
+<h1>Managish HR – file “Report3” (signatures)</h1>
+<ol><li>Tap <b>Copy</b>.</li><li>In Apps Script, next to <b>Files</b> tap <b>+</b> › <b>Script</b> › name it <b>Report3</b>.</li><li>Delete what is inside the new file, paste, tap 💾.</li><li>Deploy › Manage deployments › <b>Managish HR</b> › ✏️ › New version › Deploy.</li></ol>
+<p>Do not touch HRServer.gs.</p>
 <button class="b" id="c">Copy</button><span id="ok"></span>
-<textarea id="t" readonly>/* ---------- Payroll Excel + PDF v2: layout comes from Managish HR (no paste needed for layout changes) ---------- */
-function hrPayrollReport2(month, json) {
+<textarea id="t" readonly>/* ---------- Payroll Excel + PDF v3: layout, row heights and pictures (signatures) all come from Managish HR ---------- */
+function hrPayrollReport3(month, json) {
   hrGuard_();
   var d = JSON.parse(json);
   var TER = &#x27;#B7674C&#x27;, CREAM = &#x27;#F6EBDD&#x27;, LINE = &#x27;#D9CFC4&#x27;;
@@ -51,10 +52,12 @@ function hrPayrollReport2(month, json) {
         if (c.fmt === &#x27;money&#x27;) sh.getRange(first, k + 1, n + 1, 1).setNumberFormat(&#x27;#,##0.00;(#,##0.00);&quot;-&quot;&#x27;);
         if (c.fmt === &#x27;days&#x27;) sh.getRange(first, k + 1, n + 1, 1).setNumberFormat(&#x27;0.##;-0.##;&quot;-&quot;&#x27;);
         if (c.align) col.setHorizontalAlignment(c.align);
-        if (c.wrap) col.setWrap(true).setFontSize(9);
+        if (c.wrap) col.setWrap(true).setFontSize(c.size || 10);
+        else if (c.size) col.setFontSize(c.size);
         if (c.bold) col.setFontWeight(&#x27;bold&#x27;);
         if (c.list) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(c.list, true).setAllowInvalid(true).build());
       });
+      if (d.bold) rg.setFontWeight(&#x27;bold&#x27;);
       rows.forEach(function (row, i) { if (d.tallCol) sh.setRowHeight(first + i, String(row[d.tallCol - 1]).length &gt; 110 ? 44 : 30); });
       if (d.statusCol) {
         var sr = sh.getRange(first, d.statusCol, n, 1);
@@ -84,6 +87,10 @@ function hrPayrollReport2(month, json) {
       sh.getRange(sgr, x[0]).setValue(x[1]).setFontWeight(&#x27;bold&#x27;);
       sh.getRange(sgr + 2, x[0]).setValue(&#x27;Signature: ______________________&#x27;).setFontColor(&#x27;#5D5750&#x27;);
       sh.getRange(sgr + 3, x[0]).setValue(&#x27;Date: ___________&#x27;).setFontColor(&#x27;#5D5750&#x27;);
+    });
+    (d.heights || []).forEach(function (x) { try { sh.setRowHeight(x[0], x[1]); } catch (e) {} });
+    (d.images || []).forEach(function (im) {
+      try { sh.insertImage(Utilities.newBlob(Utilities.base64Decode(im.b64), im.mime || &#x27;image/png&#x27;, &#x27;img&#x27;), im.c, im.r, im.x || 4, im.y || 2).setWidth(im.w || 120).setHeight(im.h || 40); } catch (e) {}
     });
     sh.setFrozenRows(HR);
     sh.setFrozenColumns(2);
