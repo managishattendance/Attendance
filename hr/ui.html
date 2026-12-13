@@ -275,7 +275,7 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
-  holSeed();visaSeed();
+  holSeed();visaSeed().then(noPaySeed);
   renderTabs();render();
 }
 
@@ -360,7 +360,7 @@ const STATUS={draft:['Draft','warn'],approved:['Approved','on'],final:['Paid','o
 /* ================= HOME ================= */
 function vHome(){
   const act=D.staff.filter(s=>s.active!==false);
-  const pays=act.map(s=>D.pay.find(p=>p.id===payId(MONTH,s.id)));
+  const actP=act.filter(s=>!s.noPayroll);const pays=actP.map(s=>D.pay.find(p=>p.id===payId(MONTH,s.id)));
   const nFinal=pays.filter(p=>p?.status==='final').length,nAppr=pays.filter(p=>p?.status==='approved').length;
   const al=alerts();const exp=al.filter(d=>d.expiry<today()).length;
   const noSalary=act.filter(s=>!(+s.basic>0)).length;
@@ -368,7 +368,7 @@ function vHome(){
   <div><div class="eyebrow">${esc(S().company)}</div><h2 style="font-size:1.6rem">Hello Lydia</h2></div>
   <div class="stats">
     <div class="stat"><span class="eyebrow">Active staff</span><b>${act.length}</b></div>
-    <div class="stat"><span class="eyebrow">Payroll ${esc(monthLabel(MONTH))}</span><b>${nFinal}/${act.length}</b><span class="small muted">${nAppr} approved</span></div>
+    <div class="stat"><span class="eyebrow">Payroll ${esc(monthLabel(MONTH))}</span><b>${nFinal}/${actP.length}</b><span class="small muted">${nAppr} approved</span></div>
     <div class="stat"><span class="eyebrow">Expired documents</span><b style="color:${exp?'var(--sumac)':'inherit'}">${exp}</b></div>
     <div class="stat"><span class="eyebrow">Expiring soon</span><b>${al.length-exp}</b></div>
   </div>
@@ -391,7 +391,7 @@ async function vPay(){
   $('#pMonth').onchange=e=>{MONTH=e.target.value||MONTH;vPay();};
   $('#pReload').onclick=async()=>{await loadAtt(true);vPay();toast('Attendance reloaded');};
   await loadAtt();
-  const list=D.staff.filter(s=>s.active!==false||D.pay.some(p=>p.id===payId(MONTH,s.id))).sort((a,b)=>(a.site||'').localeCompare(b.site||'')||a.name.localeCompare(b.name));
+  const list=D.staff.filter(s=>!s.noPayroll&&(s.active!==false||D.pay.some(p=>p.id===payId(MONTH,s.id)))).sort((a,b)=>(a.site||'').localeCompare(b.site||'')||a.name.localeCompare(b.name));
   const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
   const nAppr=items.filter(x=>x.p.status==='approved').length;
   const tot=items.reduce((a,x)=>a+x.c.net,0);const totAl=D.alw.filter(a=>a.month===MONTH).reduce((a,x)=>a+(+x.amount||0),0);
@@ -1075,6 +1075,7 @@ function openStaff(id){
       <div class="field"><label for="f-brk">Unpaid break per day (minutes) – leave empty to use Settings</label><input id="f-brk" type="number" value="${s.brkMin??''}" placeholder="${S().breakMin}"></div>
       <div class="field"><label for="f-join">Join date</label><input id="f-join" type="date" value="${esc(s.joinDate)}"></div>
       <div class="field"><label for="f-pay">Payment</label><select id="f-pay">${opt(['Cash','Bank (WPS)'],s.payMethod)}</select></div>
+      <div class="field"><label><input type="checkbox" id="f-nopay" ${s.noPayroll?'':'checked'}> Include in payroll</label><div class="small muted">Untick if the salary is not known yet (e.g. management).</div></div>
       <div class="field"><label for="f-visa">Visa company</label><input id="f-visa" list="visaList" value="${esc(s.visa||'')}" placeholder="e.g. Managish"><datalist id="visaList">${[...new Set(['Managish','Fayrooz','Gofer','NA',...D.staff.map(x=>x.visa).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
       <div class="field"><label for="f-phone">WhatsApp (with country code, e.g. 971501234567)</label><input id="f-phone" inputmode="tel" value="${esc(s.phone)}"></div>
       <div class="field"><label for="f-att">Link to attendance</label><select id="f-att"><option value="">Not in attendance (Dubai / manual entry)</option>${ATT_STAFF.map(a=>`<option value="${esc(a.id)}" ${a.id===s.attId?'selected':''}>${esc(a.name)} · ${esc(a.dept)}</option>`).join('')}</select></div>
@@ -1087,7 +1088,7 @@ function openStaff(id){
     <div class="small muted">A salary change applies to payrolls not yet approved. Payrolls already done do not change.</div>`,
     `${o?'<button class="btn danger" id="fDel">Delete</button>':''}<button class="btn primary" id="fSave">Save</button>`);
   $('#fSave').onclick=async()=>{
-    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,brkMin:v('f-brk')===''?'':+v('f-brk'),joinDate:v('f-join'),payMethod:v('f-pay'),visa:v('f-visa').trim(),phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
+    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,brkMin:v('f-brk')===''?'':+v('f-brk'),joinDate:v('f-join'),payMethod:v('f-pay'),visa:v('f-visa').trim(),noPayroll:!$('#f-nopay').checked,phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
     if(!n.name)return toast('Enter a name');
     n.history=n.history||[];
     if(o){[['basic','Basic salary'],['allow','Allowances'],['position','Position'],['site','Site'],['visa','Visa company']].forEach(([k,l])=>{if(String(o[k]??'')!==String(n[k]??''))n.history.push({date:today(),field:l,old:o[k]??'',new:n[k]});});}
@@ -1225,6 +1226,8 @@ function openSched(id){
 const VISA_SEED=[[/dil+o?u?sh?a|delusha/i,'Managish'],[/\bindra\b/i,'Managish'],[/mary\s*jane|\bmj\b/i,'Managish'],[/\bangie\b|angeline/i,'Managish'],[/sab+ir/i,'Gofer'],[/\bleah?\b|\baya\b/i,'Managish'],
  [/harr?iet/i,'Fayrooz'],[/\bkat(y|rina)\b|cathy/i,'Fayrooz'],[/gandouz|gendouz/i,'Fayrooz'],[/fel[ie]z|filiz|\bfely\b|elisabeth|elizabeth/i,'Fayrooz'],[/\brose\b/i,'Fayrooz'],[/bian[ck]a/i,'Fayrooz'],
  [/herian/i,'Fayrooz'],[/re[iy]c[ey]?y?|reisi|\bracy\b/i,'Fayrooz'],[/kr[iy]st[iy]ne?/i,'Fayrooz'],[/\bems\b|emirlyn|\bms\b/i,'Fayrooz'],[/d[eé]sir[eé]e?/i,'Fayrooz']];
+async function noPaySeed(){if(D.settings.noPaySeed1)return;for(const s of D.staff){if(/melissa/i.test(s.name||'')&&!s.noPayroll){s.noPayroll=true;try{await save('staff',s);}catch(e){}}}
+  D.settings.noPaySeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}}
 async function visaSeed(){
   if(D.settings.visaSeed1)return;let n=0;
   for(const s of D.staff){if(s.visa)continue;const hit=VISA_SEED.find(([re])=>re.test(s.name||''));if(hit){s.visa=hit[1];try{await save('staff',s);n++;}catch(e){}}}
