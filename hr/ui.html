@@ -275,7 +275,7 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
-  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(noPaySeed);
+  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(lastDaySeed).then(noPaySeed);
   renderTabs();render();
 }
 
@@ -304,7 +304,7 @@ function getPay(sid){
   if(!p){const s=staffBy(sid);const {from,to}=monthRange(MONTH);
     p={id:payId(MONTH,sid),month:MONTH,from,to,sid,basic:+s.basic||0,allow:+s.allow||0,extraOverride:'',abs:[],lateApply:true,deds:[],adds:[],status:'draft',note:'',isNew:true};}
   if(p.status!=='final'){ // join date inside the month: pay from the join date
-    {const s2=staffBy(sid)||{};const mr=monthRange(p.month);const j=s2.joinDate||'';p.from=(j&&j>mr.from&&j<=mr.to)?j:mr.from;p.abs=(p.abs||[]).filter(a=>a.date>=p.from);}
+    {const s2=staffBy(sid)||{};const mr=monthRange(p.month);const j=s2.joinDate||'';p.from=(j&&j>mr.from&&j<=mr.to)?j:mr.from;const l=s2.lastDay||'';p.to=(l&&l>=mr.from&&l<mr.to&&l>=p.from)?l:mr.to;p.abs=(p.abs||[]).filter(a=>a.date>=p.from&&a.date<=p.to);}
   }
   if(p.status!=='final'){ // merge absences from the tablet
     p.work=p.work||[];for(const r of attFor(sid))if(r.date>=p.from&&r.date<=p.to&&r.status==='Absent'&&!p.abs.some(a=>a.date===r.date)&&!(p.absIgnored||[]).includes(r.date)&&!p.work.some(w=>w.date===r.date))p.abs.push({date:r.date,deduct:true,src:'auto',note:''});
@@ -315,7 +315,7 @@ function getPay(sid){
 function calc(p){
   const st=S();const fullBasic=+p.basic||0,allow=+p.allow||0;
   const dayRate=fullBasic/(+st.divisor||30);
-  const mFrom=monthRange(p.month).from;const joinDays=p.from>mFrom?Math.round((new Date(p.to+'T12:00')-new Date(p.from+'T12:00'))/864e5)+1:0;
+  const mFrom=monthRange(p.month).from;const mTo=monthRange(p.month).to;const joinDays=(p.from>mFrom||p.to<mTo)?Math.round((new Date(p.to+'T12:00')-new Date(p.from+'T12:00'))/864e5)+1:0;
   const basic=joinDays?Math.round(dayRate*joinDays*100)/100:fullBasic;
   const rows=attFor(p.sid).filter(r=>r.date>=p.from&&r.date<=p.to);
   const weeks={};let worked=0,daysWorked=new Set();
@@ -454,7 +454,9 @@ function payrollReportRows(items){
     const pp=payParts(p,c);const paid=p.payMode?pp.paid:(p.status==='final'?c.net:0);
     const status=p.payMode?(pp.pending>0?'Partial paid':'Paid'):(p.status==='final'?'Paid':p.status==='approved'?'Not paid yet':'Draft');
     const R=[];const lv=d=>{const m=String(d.name||'').match(/\(([^)]*)\)\s*$/);return m?m[1]:'';};
-    if(c.joinDays)R.push(`${dd(p.from)} – Joined (worked ${c.joinDays} day${c.joinDays>1?'s':''})`);
+    const mr0=monthRange(p.month);
+    if(c.joinDays&&p.from>mr0.from)R.push(`${dd(p.from)} – Joined (worked ${c.joinDays} day${c.joinDays>1?'s':''})`);
+    if(p.to<mr0.to)R.push(`${dd(p.to)} – Last working day (left the company)${p.from>mr0.from?'':' – worked '+c.joinDays+' day'+(c.joinDays>1?'s':'')}`);
     if(c.capCut>0)R.push(`As per UAE Labour Law: disciplinary deductions limited to 5 days`);
     for(const a of c.absDed)R.push(`${dd(a.date)} – Absent${a.note?' ('+clean(a.note)+')':''} = 1 day`);
     for(const a of exc)R.push(`${dd(a.date)} – Absent, not deducted${a.note?' ('+clean(a.note)+')':''}`);
@@ -514,6 +516,8 @@ async function makePayrollReport(items,rows){
     {h:'Status',w:100,list:RPT_STATUS},{h:'Reason for deduction & other payments',w:460,wrap:1},{h:'Payment method',w:110,list:[...new Set([...RPT_PAY,...rows.map(r=>r[19]).filter(Boolean)])]},{h:'Staff signature',w:120}];
   const sum=a=>r2((a||[]).reduce((x,y)=>x+y,0));
   const staffSigs=rows.map(r=>r[23]||'');
+  {const keys=[...RPT_NUMK,17,18];const ch=[];items.forEach(({p},i)=>{const b={};for(const k of keys)b[k]=rows[i][k];p.rptBase=b;ch.push({kind:'pay',id:p.id,data:p});});
+   try{await api('hrSaveMany',JSON.stringify(ch));}catch(e){}}
   rows=rows.map(r=>{const dp=r[21],bp=r[22];r=r.slice(0,21);
     const f=a=>'='+a.map((x,k)=>k&&x>=0?'+'+x:String(x)).join('');
     if(dp&&dp.length>1&&Math.abs(+r[12]-sum(dp))<0.01)r[12]=f(dp);
@@ -565,7 +569,7 @@ async function importReport(opts={}){
   const autoRows=payrollReportRows(items.map(x=>({...x,p:{...x.p,rpt:null}})));
   const chS=[],chP=[];let n=0;
   for(let r=hi+1;r<V.length;r++){const row=V[r];const name=String(row[1]||'').trim();if(!name||name==='TOTAL')continue;
-    const k=items.findIndex(x=>x.s.name===name);if(k<0)continue;const {s,p}=items[k];const auto=autoRows[k];let sc=false,pc=false;
+    const k=items.findIndex(x=>x.s.name===name);if(k<0)continue;const {s,p}=items[k];const auto=p.rptBase?{...autoRows[k],...p.rptBase}:autoRows[k];let sc=false,pc=false;
     const setS=(f,v)=>{v=String(v||'').trim();if(v&&(s[f]||'')!==v){s[f]=v;sc=true;}};
     if(ix.site>=0)setS('site',row[ix.site]);if(ix.visa>=0)setS('visa',row[ix.visa]);if(ix.method>=0)setS('payMethod',row[ix.method]);
     const rpt={};
@@ -1170,7 +1174,7 @@ function openStaff(id){
       <div class="field"><label for="f-site">Site</label><select id="f-site">${opt(SITES,s.site)}</select></div>
       <div class="field"><label for="f-basic">Basic salary (AED)</label><input id="f-basic" type="number" step="0.01" value="${s.basic}"></div>
       <div class="field"><label for="f-brk">Unpaid break per day (minutes) – leave empty to use Settings</label><input id="f-brk" type="number" value="${s.brkMin??''}" placeholder="${S().breakMin}"></div>
-      <div class="field"><label for="f-join">Join date</label><input id="f-join" type="date" value="${esc(s.joinDate)}"></div>
+      <div class="field"><label for="f-join">Join date</label><input id="f-join" type="date" value="${esc(s.joinDate)}"></div><div class="field"><label for="f-last">Last working day (if the person left)</label><input id="f-last" type="date" value="${esc(s.lastDay||'')}"></div>
       <div class="field"><label for="f-pay">Payment</label><select id="f-pay">${opt(['Cash','Bank (WPS)'],s.payMethod)}</select></div>
       <div class="field"><label><input type="checkbox" id="f-nopay" ${s.noPayroll?'':'checked'}> Include in payroll</label><div class="small muted">Untick if the salary is not known yet (e.g. management).</div></div>
       <div class="field"><label for="f-visa">Visa company</label><input id="f-visa" list="visaList" value="${esc(s.visa||'')}" placeholder="e.g. Managish"><datalist id="visaList">${[...new Set(['Managish','Fayrooz','Gofer','NA',...D.staff.map(x=>x.visa).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
@@ -1185,7 +1189,7 @@ function openStaff(id){
     <div class="small muted">A salary change applies to payrolls not yet approved. Payrolls already done do not change.</div>`,
     `${o?'<button class="btn danger" id="fDel">Delete</button>':''}<button class="btn primary" id="fSave">Save</button>`);
   $('#fSave').onclick=async()=>{
-    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,brkMin:v('f-brk')===''?'':+v('f-brk'),joinDate:v('f-join'),payMethod:v('f-pay'),visa:v('f-visa').trim(),noPayroll:!$('#f-nopay').checked,phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
+    const v=i=>$('#'+i).value;const n={...s,name:v('f-name').trim(),position:v('f-pos').trim(),dept:v('f-dept'),site:v('f-site'),basic:+v('f-basic')||0,brkMin:v('f-brk')===''?'':+v('f-brk'),joinDate:v('f-join'),lastDay:v('f-last')||'',payMethod:v('f-pay'),visa:v('f-visa').trim(),noPayroll:!$('#f-nopay').checked,phone:v('f-phone').trim(),attId:v('f-att'),active:v('f-act')==='1',notes:v('f-notes')};
     if(!n.name)return toast('Enter a name');
     n.history=n.history||[];
     if(o){[['basic','Basic salary'],['allow','Allowances'],['position','Position'],['site','Site'],['visa','Visa company']].forEach(([k,l])=>{if(String(o[k]??'')!==String(n[k]??''))n.history.push({date:today(),field:l,old:o[k]??'',new:n[k]});});}
@@ -1350,6 +1354,15 @@ async function visaSeed(){
 const SITE_SEED=[[/har+i?a?et+e?|harr?iet/i,'Cloud Kitchen Dubai'],[/must[ao]ph?f?a/i,'Cloud Kitchen Dubai'],[/gandouz|gendouz/i,'Cloud Kitchen Dubai'],
  [/mary\s*jane|\bmj\b/i,'Both'],
  [/\bangie\b|angeline|\baya\b|\bleah?\b|bian[ck]a|dil+o?u?sh?a|delusha|d[eé]sir|fel[ie]z|filiz|elisabeth|herian|\bindra\b|\bkat(y|rina)\b|cathy|kr[iy]st[iy]ne?|\blydia\b|\blyne?\b|\bems\b|emirlyn|^\s*ms\s*$|sab+ir|susan|re[iy]c|reisi/i,'Aljada']];
+async function lastDaySeed(){
+  if(D.settings.lastDaySeed1)return;const ch=[];
+  for(const s of D.staff){if(/^\s*lyne?\s*$/i.test(s.name||'')&&!s.lastDay){s.lastDay='2026-11-22';ch.push(s);}}
+  for(const x of ch){const p=D.pay.find(q=>q.id===payId('2026-11',x.id));if(p&&p.status!=='final'){p.abs=(p.abs||[]).filter(a=>a.date<='2026-11-22');p.to='2026-11-22';}}
+  const all=[...ch.map(x=>({kind:'staff',id:x.id,data:x})),...ch.map(x=>D.pay.find(q=>q.id===payId('2026-11',x.id))).filter(Boolean).map(p=>({kind:'pay',id:p.id,data:p}))];
+  if(all.length){try{await api('hrSaveMany',JSON.stringify(all));}catch(e){}}
+  D.settings.lastDaySeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}
+  if(ch.length){toast('Lyne: last working day 22 Nov');try{render();}catch(e){}}
+}
 async function siteFix2(){
   if(D.settings.siteFix2)return;const ch=[];
   for(const s of D.staff){if(/^\s*rose\s*$/i.test(s.name||'')&&s.site!=='Aljada'){s.site='Aljada';ch.push(s);}}
