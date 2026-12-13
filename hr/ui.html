@@ -275,7 +275,7 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
-  holSeed();
+  holSeed();visaSeed();
   renderTabs();render();
 }
 
@@ -1216,6 +1216,17 @@ function openSched(id){
   };
 }
 
+
+/* one-time: visa companies given by Lydia on 14 Dec 2026 (only fills empty visas) */
+const VISA_SEED=[[/dil+o?u?sh?a|delusha/i,'Managish'],[/\bindra\b/i,'Managish'],[/mary\s*jane|\bmj\b/i,'Managish'],[/\bangie\b|angeline/i,'Managish'],[/sab+ir/i,'Gofer'],[/\bleah?\b|\baya\b/i,'Managish'],
+ [/harr?iet/i,'Fayrooz'],[/\bkat(y|rina)\b|cathy/i,'Fayrooz'],[/gandouz|gendouz/i,'Fayrooz'],[/fel[ie]z|filiz|\bfely\b|elisabeth|elizabeth/i,'Fayrooz'],[/\brose\b/i,'Fayrooz'],[/bian[ck]a/i,'Fayrooz'],
+ [/herian/i,'Fayrooz'],[/re[iy]c[ey]?y?|reisi|\bracy\b/i,'Fayrooz'],[/kr[iy]st[iy]ne?/i,'Fayrooz'],[/\bems\b|emirlyn|\bms\b/i,'Fayrooz'],[/d[eé]sir[eé]e?/i,'Fayrooz']];
+async function visaSeed(){
+  if(D.settings.visaSeed1)return;let n=0;
+  for(const s of D.staff){if(s.visa)continue;const hit=VISA_SEED.find(([re])=>re.test(s.name||''));if(hit){s.visa=hit[1];try{await save('staff',s);n++;}catch(e){}}}
+  D.settings.visaSeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}
+  if(n)toast(n+' visa companies filled in');
+}
 /* ================= PUBLIC HOLIDAYS (UAE) ================= */
 const HOL_SEED=[['2026-12-02','Eid Al Etihad (National Day)',0],['2026-12-03','Eid Al Etihad (National Day)',0],['2027-01-01',"New Year's Day",0],
  ['2027-03-09','Eid Al Fitr',1],['2027-03-10','Eid Al Fitr',1],['2027-03-11','Eid Al Fitr',1],['2027-05-15','Arafah Day',1],['2027-05-16','Eid Al Adha',1],['2027-05-17','Eid Al Adha',1],['2027-05-18','Eid Al Adha',1],
