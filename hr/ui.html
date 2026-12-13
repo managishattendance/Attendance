@@ -275,6 +275,7 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
+  holSeed();
   renderTabs();render();
 }
 
@@ -332,7 +333,7 @@ function calc(p){
   const extraH=p.extraOverride!==''&&p.extraOverride!=null?+p.extraOverride:extraAuto;
   const rate=+st.extraRate||0;const extraPay=r2(extraH*rate);
   const hols=(st.holidays||[]).filter(h=>h.date>=p.from&&h.date<=p.to).sort((a,b)=>a.date.localeCompare(b.date));
-  const holWorked=hols.filter(h=>(dayH[h.date]||0)>0);const holDec=p.holDec||{};
+  const holWorked=hols.filter(h=>(dayH[h.date]||0)>0).map(h=>({...h,hrs:r2(dayH[h.date]||0)}));const holDec=p.holDec||{};
   const holAbs=new Set(holWorked.map(h=>holDec[h.date]).filter(x=>x&&x.mode==='absence'&&x.abs).map(x=>x.abs));
   const holPay=r2(holWorked.reduce((a,h)=>a+((holDec[h.date]||{}).mode==='pay'?(+(holDec[h.date].amount)||0):0),0));
   const holPending=holWorked.filter(h=>!(holDec[h.date]||{}).mode).length;
@@ -510,9 +511,11 @@ function openPay(sid){
       ${c.wk.length?`<div class="tablewrap"><table><thead><tr><th>Week</th><th>Hours</th><th>${S().extraMode==='day'?'':'Extra (> '+S().weeklyHours+' h)'}</th></tr></thead><tbody>${c.wk.map(w=>`<tr><td>${fmtD(w.from||w.start)}${(w.to||'')!==(w.from||w.start)?' – '+fmtD(w.to||addDays(w.start,6)):''}</td><td>${w.hours}</td><td>${S().extraMode==='day'?'':w.extra?`<b>${w.extra}</b>`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="small muted">No attendance hours for this period.</div>'}
       <div class="grid2"><div class="field"><label for="fExtra">Extra hours (auto: ${c.extraAuto} h)</label><input id="fExtra" type="number" step="0.25" placeholder="${c.extraAuto}" value="${p.extraOverride}" ${dis}></div>
       <div class="kv" style="align-self:end"><span>${c.extraH} h × ${money(c.rate)} AED</span><b class="num">${money(c.extraPay)} AED</b></div></div></div>
-    ${c.holWorked.length?`<div class="block"><h3>Public holidays worked</h3>
+    ${c.holWorked.length?`<div class="block"><h3>🎉 Attendance – worked on a public holiday</h3>
+      <div class="list" style="margin-bottom:10px">${c.holWorked.map(h=>`<div class="item"><div><div class="t">${fmtDL(h.date)}</div><div class="s">${esc(h.name)}</div></div><div class="r"><span class="chip on">${h.hrs} h worked</span></div></div>`).join('')}</div>
+      <div class="small"><b>Suggestion – the administration decides:</b> pay the day (amount decided by the administration), give another day off, or use it to recover an absence.</div>
       ${c.holWorked.map(h=>{const d=c.holDec[h.date]||{};const absList=p.abs.filter(a=>a.deduct);const o=(v,l)=>`<option value="${v}" ${(d.mode||'')===v?'selected':''}>${l}</option>`;
-        return `<div class="field" style="margin-bottom:10px"><label><b>${esc(h.name)} · ${fmtDL(h.date)}</b> – ${esc(s.name)} worked this day</label>
+        return `<div class="field" style="margin:10px 0"><label><b>Decision for ${fmtD(h.date)}</b> (${esc(h.name)})</label>
         <select data-hm="${h.date}" ${dis}>${o('','Administration to decide…')}${o('dayoff','Give another day off')}${o('pay','Pay this day (amount decided by the administration)')}${o('absence','Replaces an absence (absence not deducted)')}</select>
         ${d.mode==='pay'?`<input type="number" step="0.01" inputmode="decimal" data-ha="${h.date}" placeholder="Amount decided (AED)" value="${d.amount??''}" ${dis}><div class="small muted">Suggestions: ${money(c.dayRate*0.5)} (+50% of a day) · ${money(c.dayRate)} (1 day) · ${money(c.dayRate*1.5)} (1 day + 50%)</div>`:''}
         ${d.mode==='absence'?`<select data-hx="${h.date}" ${dis}><option value="">Choose the absence it replaces…</option>${absList.map(a=>`<option value="${a.date}" ${d.abs===a.date?'selected':''}>${fmtDL(a.date)}</option>`).join('')}</select>`:''}

@@ -712,7 +712,7 @@ async function record(st,action,method){
 function otText(sh){return sh.ot.map(o=>fmtTime(o.s)+'–'+(o.e?fmtTime(o.e):'…')).join('; ');}
 function shiftCells(sh){
   const st=staffById(sh.staffId);const sc=schedFor(st,sh.date);const c=calc(sh,sc);
-  const notes=[];if(sh.dayOff)notes.push('Worked on day off');if(sh.admin)notes.push('Entered by admin');if(sh.edited)notes.push('Corrected by admin');if(prevOf(sh)||nextOf(sh))notes.push('Split shift');if(sc&&!sc.freeBreaks){for(const [k,n] of [['b1','Morning'],['b2','Evening']]){const b=sh[k],a=sc[k];if(b&&a&&Math.abs(b.s-a.s)>15*60000)notes.push(n+' break moved (planned '+a.label+')');if(b&&!a&&sc.start)notes.push(n+' break not in schedule');}}if(sh.note)notes.push(sh.note);if(sc?.freeBreaks&&sh.out&&!nextOf(sh)&&!dayParts(sh).some(x=>x.b1))notes.push('No break taken');
+  const notes=[];if(sh.dayOff)notes.push('Worked on day off');if(sh.admin)notes.push('Entered by admin');if(sh.edited)notes.push('Corrected by admin');if(prevOf(sh)||nextOf(sh))notes.push('Split shift');if(sc&&!sc.freeBreaks){for(const [k,n] of [['b1','Morning'],['b2','Evening']]){const b=sh[k],a=sc[k];if(b&&a&&Math.abs(b.s-a.s)>15*60000)notes.push(n+' break moved (planned '+a.label+')');if(b&&!a&&sc.start)notes.push(n+' break not in schedule');}}{const hd=holOn(sh.date);if(hd)notes.push('Worked on public holiday ('+hd.name+')');}if(sh.note)notes.push(sh.note);if(sc?.freeBreaks&&sh.out&&!nextOf(sh)&&!dayParts(sh).some(x=>x.b1))notes.push('No break taken');
   const status=c.missing?'No leaving scan':openOT(sh)?'On overtime':!sh.out?'Still working':'Present';
   return [sh.date,DAYS[new Date(sh.date+'T12:00').getDay()],sh.name,sh.dept,sh.site,sc?.label||'',sc?.brLabel||'',
     fmtTime(sh.in),fmtTime(sh.b1?.s),fmtTime(sh.b1?.e),fmtTime(sh.b2?.s),fmtTime(sh.b2?.e),fmtTime(sh.out),otText(sh),
@@ -992,6 +992,7 @@ function renderToday(){
       ${stat('Late today',lN)}
       ${stat('Not in / absent',nN)}
     </div>
+    ${holOn(key)?`<div class="notice">🎉 <b>Today is a public holiday: ${esc(holOn(key).name)}.</b> Everyone who works today is marked “Worked on public holiday” in the attendance.</div>`:''}
     ${noFace?`<div class="notice">${noFace} staff member${noFace>1?'s have':' has'} no face registered yet. Open <b>Staff &amp; schedules</b> to register them.</div>`:''}
     <div class="list">${groups.map(([d,l])=>`<div class="grouphead">${d}</div>`+l.map(r=>{const c=r.sh?calc(r.sh,schedFor(r.st,r.sh.date)):null;
       return `<div class="row"><div style="min-width:0"><b>${esc(r.st.name)}</b> <span class="meta">${esc(r.st.role||'')}</span><div class="meta">${esc(r.detail)}</div></div>
@@ -1363,13 +1364,20 @@ async function applyControl(st){
 setInterval(async()=>applyControl(await readControl()),120000);
 
 
+/* ================= public holidays (from Managish HR) ================= */
+let HOLS=(()=>{try{return JSON.parse(localStorage.getItem('holidays')||'[]');}catch(e){return [];}})();
+const holOn=key=>HOLS.find(h=>h.date===key);
+function setHols(list){if(!Array.isArray(list))return;const a=JSON.stringify(list.map(h=>({date:h.date,name:h.name})).sort((x,y)=>x.date.localeCompare(y.date)));
+  if(a===JSON.stringify(HOLS))return;const old=new Set(HOLS.map(h=>h.date+h.name));HOLS=JSON.parse(a);lsSet('holidays',a);
+  const ch=new Set([...HOLS.filter(h=>!old.has(h.date+h.name)).map(h=>h.date)]);S.shifts.filter(x=>ch.has(x.date)).forEach(x=>markDirty(x.id));
+  try{renderToday();}catch(e){}}
 /* ================= schedules changed in Managish HR → this tablet ================= */
 async function pullSched(){
   if(!S.settings.sheetUrl||!navigator.onLine||pullSched.busy)return;pullSched.busy=true;
   try{
     const since=+lsGet('schedSince')||0;
     const r=await fetch(S.settings.sheetUrl+(S.settings.sheetUrl.includes('?')?'&':'?')+'a=sched&since='+since,{cache:'no-store'});
-    if(!r.ok)return;const j=await r.json();let max=since,ch=0;
+    if(!r.ok)return;const j=await r.json();let max=since,ch=0;if(j.holidays)setHols(j.holidays);
     for(const it of (j.items||[])){max=Math.max(max,+it.at||0);const st=S.staff.find(x=>x.id===it.att);const e=it.entry;if(!st||!e||!e.from||!e.days)continue;
       const days={};for(const k in e.days){const d={...e.days[k]};delete d.free;days[k]=d;}
       st.schedules=(st.schedules||[]).filter(x=>x.from!==e.from);st.schedules.push({from:e.from,days});st.schedules.sort((a,b)=>a.from.localeCompare(b.from));ch++;}
