@@ -573,12 +573,12 @@ async function importReport(opts={}){
     const setS=(f,v)=>{v=String(v||'').trim();if(v&&(s[f]||'')!==v){s[f]=v;sc=true;}};
     if(ix.site>=0)setS('site',row[ix.site]);if(ix.visa>=0)setS('visa',row[ix.visa]);if(ix.method>=0)setS('payMethod',row[ix.method]);
     const rpt={};
-    for(const c of RPT_NUMK){if(c>=row.length)continue;const v=num(row[c]);if(Math.abs(v-(+auto[c]||0))>0.009)rpt[c]=v;}
-    if(ix.reason>=0){const t=String(row[ix.reason]||'').trim();if(t.replace(/\s+/g,' ')!==String(auto[18]||'').trim().replace(/\s+/g,' '))rpt[18]=t;}
+    if(p.rptBase)for(const c of RPT_NUMK){if(c>=row.length)continue;const v=num(row[c]);if(Math.abs(v-(+auto[c]||0))>0.009)rpt[c]=v;}
+    if(ix.reason>=0&&p.rptBase){const t=String(row[ix.reason]||'').trim();if(t.replace(/\s+/g,' ')!==String(auto[18]||'').trim().replace(/\s+/g,' '))rpt[18]=t;}
     if(ix.status>=0){const t=String(row[ix.status]||'').trim();if(t&&t!==auto[17]){rpt[17]=t;
       if(/^paid$/i.test(t)&&p.payMode!=='all'){p.payMode='all';pc=true;}
       if(/not paid|pending|draft/i.test(t)&&p.payMode){p.payMode='';pc=true;}}}
-    const was=JSON.stringify(p.rpt||{}),now=JSON.stringify(rpt);if(was!==now){p.rpt=Object.keys(rpt).length?rpt:null;pc=true;}
+    if(!p.rptBase&&p.rpt)for(const k in p.rpt)if(!(k in rpt)&&k!=='17')rpt[k]=p.rpt[k];const was=JSON.stringify(p.rpt||{}),now=JSON.stringify(rpt);if(was!==now){p.rpt=Object.keys(rpt).length?rpt:null;pc=true;}
     if(sc)chS.push(s);if(pc)chP.push(p);if(sc||pc)n++;}
   const all=[...chS.map(x=>({kind:'staff',id:x.id,data:x})),...chP.map(x=>({kind:'pay',id:x.id,data:x}))];
   if(all.length){try{await api('hrSaveMany',JSON.stringify(all));}catch(e){for(const a of all){try{await save(a.kind,a.data);}catch(e2){}}}}
