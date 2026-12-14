@@ -427,6 +427,15 @@ const RPT_PAY=['Cash','Bank (WPS)','Bank transfer','Cheque'];
 let RPT_STAFFSIG=true;
 const RPT_SIGNERS=[['lydia','Prepared by (Admin)','Lydia'],['melissa','Checked by (Manager)','Ms. Melissa'],['ahmed','Approved by (CEO)','Mr. Ahmed']];
 function rptSigs(m){const o={};for(const x of D.rsig||[])if(x.month===m)o[x.who]=x.img;return o;}
+function rptSigAt(m){const o={};for(const x of D.rsig||[])if(x.month===m)o[x.who]=x.at||'';return o;}
+/* signature card: "Signature: [drawing]" + "Date: day signed", white, covers the blank lines in the sheet */
+function sigCard(img,at){return new Promise(res=>{const im=new Image();im.onload=()=>{
+  const K=2,W=240,H=84,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#5D5750';x.font='bold 11px Arial';x.textBaseline='middle';
+  x.fillText('Signature:',2,34);const bw=W-70,bh=56,r=Math.min(bw/im.width,bh/im.height);x.drawImage(im,68,4+(bh-im.height*r)/2,im.width*r,im.height*r);
+  x.strokeStyle='#9a938b';x.lineWidth=.8;x.beginPath();x.moveTo(66,62);x.lineTo(W-4,62);x.stroke();
+  const d=at?new Date(at):new Date();x.fillText('Date:  '+d.getDate()+' '+d.toLocaleDateString('en-GB',{month:'short'})+' '+d.getFullYear(),2,75);
+  res(c.toDataURL('image/png'));};im.onerror=()=>res(null);im.src=img;});}
 function openRptSigs(back){
   const sg=rptSigs(MONTH);
   sheet('Signatures · '+monthLabel(MONTH),`<div class="small muted">Each person signs once on this tablet. The signatures are added to the Payroll Excel + PDF of ${esc(monthLabel(MONTH))}.</div>
@@ -524,11 +533,12 @@ async function makePayrollReport(items,rows){
     if(dp&&dp.length>1&&Math.abs(+r[12]-sum(dp))<0.01)r[12]=f(dp);
     if(bp&&bp.length>1&&Math.abs(+r[13]-sum(bp))<0.01)r[13]=f(bp);return r;});
   const sg=rptSigs(MONTH);const images=[];const sgRow=8+rows.length+3;
-  [['lydia',2],['melissa',10],['ahmed',17]].forEach(([k,c])=>{if(sg[k])images.push({b64:sg[k].split(',')[1],mime:sg[k].slice(5,sg[k].indexOf(';')),r:sgRow+1,c,w:150,h:50});});
+  const sgAt=rptSigAt(MONTH);
+  for(const [k,c] of [['lydia',2],['melissa',10],['ahmed',17]]){if(!sg[k])continue;const card=await sigCard(sg[k],sgAt[k]);if(card)images.push({b64:card.split(',')[1],mime:'image/png',r:sgRow+2,c,x:0,y:0,w:240,h:84});}
   if(RPT_STAFFSIG)staffSigs.forEach((u,i)=>{if(u)images.push({b64:u.split(',')[1],mime:u.slice(5,u.indexOf(';')),r:8+i,c:21,w:110,h:34});});
   cols.forEach(c=>c.bold=1);
   const heights=rows.map((r,i)=>[8+i,Math.max(30,String(r[18]||'').split('\n').length*15+8,RPT_STAFFSIG&&staffSigs[i]?44:0)]);
-  if(images.some(im=>im.r===sgRow+1))heights.push([sgRow+1,58]);
+  if(images.some(im=>im.r===sgRow+2))heights.push([sgRow+2,62],[sgRow+3,22]);
   const payload={month:MONTH,monthLabel:monthLabel(MONTH),divisor:+S().divisor||30,cols,rows,images,heights,bold:true,fontSize:10,titleCol:4,infoCol:17,statusCol:18,tallCol:0,
     statusColors:{'Paid':['#DCEFD9','#2B7445'],'Partial paid':['#F7EBCF','#9A650A'],'Semi-paid':['#F7EBCF','#9A650A'],'Pending':['#F6DDE0','#A3283A'],'Not paid yet':['#F6DDE0','#A3283A'],'Draft':['#EDEBE6','#5D5750'],'Approved':['#E3ECF7','#2F5D8A']},
     sign:[[2,'Prepared by (Admin):  Lydia'],[10,'Checked by (Manager):  Ms. Melissa'],[17,'Approved by (CEO):  Mr. Ahmed']],logo:LOGO.split(',')[1],today:fmtDL(today())};
