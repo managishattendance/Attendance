@@ -332,7 +332,7 @@ function calc(p){
   const extraAuto=st.extraMode==='day'?r2(Object.values(dayH).reduce((a,h)=>a+Math.max(0,h-(+st.dailyHours||8)),0)):r2(wk.reduce((a,w)=>a+w.extra,0));
   const extraH=p.extraOverride!==''&&p.extraOverride!=null?+p.extraOverride:extraAuto;
   const rate=+st.extraRate||0;const extraPay=r2(extraH*rate);
-  const hols=(st.holidays||[]).filter(h=>h.date>=p.from&&h.date<=p.to).sort((a,b)=>a.date.localeCompare(b.date));
+  const hols=(p.month<='2026-11'?[]:(st.holidays||[])).filter(h=>h.date>=p.from&&h.date<=p.to).sort((a,b)=>a.date.localeCompare(b.date));
   const holWorked=hols.filter(h=>(dayH[h.date]||0)>0).map(h=>({...h,hrs:r2(dayH[h.date]||0)}));const holDec=p.holDec||{};
   const holAbs=new Set(holWorked.map(h=>holDec[h.date]).filter(x=>x&&x.mode==='absence'&&x.abs).map(x=>x.abs));
   const holPay=r2(holWorked.reduce((a,h)=>a+((holDec[h.date]||{}).mode==='pay'?(+(holDec[h.date].amount)||0):0),0));
