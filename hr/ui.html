@@ -1477,7 +1477,7 @@ async function siteSeed(){
 const STAFF_APP='https://managishattendance.github.io/Attendance/staff/';
 const RQ_T={sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
 const RQ_ST={new:['New','warn'],colleague:['Waiting for colleague',''],approved:['Approved','ok'],rejected:['Rejected','bad'],declined:['Colleague declined','bad']};
-const LANG_N={ar:'Arabic',tl:'Tagalog',en:'English'};
+const LANG_N={ar:'Arabic',tl:'Tagalog',en:'English',tr:'Turkish',ne:'Nepali'};
 let RQ_F='new';
 async function reloadReqs(){try{const L=JSON.parse(await api('hrReqs'));D.req=L.filter(x=>x.kind==='req').map(x=>x.data);D.leave=L.filter(x=>x.kind==='leave').map(x=>x.data);}catch(e){if(!/not found|is not defined|hrReqs/i.test(String(e.message||e)))toast('Could not load requests: '+(e.message||e));return false;}renderTabs();return true;}
 function rqSum(r){const d=r.data||{};
