@@ -119,8 +119,13 @@ const LANGS=[['en','English'],['ar','العربية'],['tl','Tagalog']];
 
 /* ---------------- state ---------------- */
 const ls={get:k=>{try{return localStorage.getItem('ms_'+k)||'';}catch(e){return '';}},set:(k,v)=>{try{localStorage.setItem('ms_'+k,v);}catch(e){}},del:k=>{try{localStorage.removeItem('ms_'+k);}catch(e){}}};
-const H=new URLSearchParams(location.hash.slice(1));
-if(H.get('t')&&H.get('u')){if(H.get('t')!==ls.get('t'))ls.del('pin');ls.set('t',H.get('t'));ls.set('u',H.get('u'));history.replaceState(null,'',location.pathname);}
+/* link: ?d=<deployment id>&t=<token> (also old #u=…&t=… links) */
+(function(){const Q=new URLSearchParams(location.search),H=new URLSearchParams(location.hash.slice(1));
+  const t=Q.get('t')||H.get('t');let u=Q.get('u')||H.get('u');const d=Q.get('d')||H.get('d');
+  if(!u&&d&&/^[\w-]{20,}$/.test(d))u='https://script.google.com/macros/s/'+d+'/exec';
+  if(u&&!/^https:\/\/script\.google\.com\//.test(u)){try{u=decodeURIComponent(u);}catch(e){}}
+  if(t&&u){if(t!==ls.get('t'))ls.del('pin');ls.set('t',t);ls.set('u',u);}
+  if(location.search||location.hash)history.replaceState(null,'',location.pathname);})();
 let LANG=ls.get('lang')||'en',PIN=ls.get('pin'),B=null,TAB='home';
 const T=k=>(TXT[LANG]&&TXT[LANG][k])||TXT.en[k]||k;
 const $=s=>document.querySelector(s);

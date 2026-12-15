@@ -1465,7 +1465,8 @@ async function openStaffApp(){
   const act=D.staff.filter(s=>s.active!==false&&!s.lastDay).sort((a,b)=>a.name.localeCompare(b.name));
   const ch=[];for(const s of act){if(!s.appToken){s.appToken=rnd(20,'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789');ch.push(s);}if(!s.appPin){s.appPin=rnd(4,'0123456789');if(!ch.includes(s))ch.push(s);}}
   if(ch.length){try{await api('hrSaveMany',JSON.stringify(ch.map(x=>({kind:'staff',id:x.id,data:x}))));}catch(e){toast('Could not save the codes: '+(e.message||e));}}
-  const link=s=>STAFF_APP+'#u='+encodeURIComponent(info.url)+'&t='+s.appToken;
+  const depId=(String(info.url).match(/\/macros\/s\/([\w-]+)\/exec/)||[])[1]||'';
+  const link=s=>STAFF_APP+(depId?'?d='+depId:'?u='+encodeURIComponent(info.url))+'&t='+s.appToken;
   const msgFor=s=>'Hello '+s.name+',\n\nThis is your Managish Staff app (schedule, requests, payslips).\n1) Tap this link on your phone:\n'+link(s)+'\n2) Enter your PIN: '+s.appPin+'\n\nTip: add it to your home screen (Share > Add to Home Screen).\nPlease keep your link and PIN private.\n\nManagish Restaurant';
   if(!info.url){sheet('Managish Staff app',`<div class="notice bad">The address of the attendance server is not known yet. It is filled by itself a few minutes after the attendance tablet is switched on (with the new code). You can also paste it here once: Apps Script › Deploy › Manage deployments › <b>Untitled</b> › copy the <b>Web app URL</b>.</div>
     <div class="field"><label for="auU">Attendance Web app URL</label><input id="auU" placeholder="https://script.google.com/macros/s/…/exec"></div>`,`<button class="btn primary" id="auS">Save</button>`);
