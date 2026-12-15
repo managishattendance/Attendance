@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#B7674C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Managish Staff">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="icon" href="../icon-192.png">
 <title>Managish Staff</title>
 <style>
 :root{--bg:#f7f2ec;--card:#fff;--ink:#2b2420;--mu:#7a6f66;--line:#e6dcd2;--ac:#b7674c;--ac2:#8f4c35;--acs:#f6e3da;--ok:#2b7445;--oks:#dcefe2;--bad:#a3283a;--bads:#f6dde0;--warn:#9a650a;--warns:#f7ebcf}
@@ -73,7 +75,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--mu);b
 "use strict";
 /* ---------------- texts (English / Arabic / Tagalog) ---------------- */
 const TXT={
-en:{home:'Home',schedule:'Schedule',requests:'Requests',pay:'Pay',me:'Me',hello:'Hello',scan:'Please scan your own QR code from Managish to open the app.',pinTitle:'Enter your PIN',pinHint:'The 4-digit PIN given by the admin',wrongPin:'Wrong PIN. Try again.',locked:'Too many tries. Wait 15 minutes.',badLink:'This QR code is not valid any more. Ask the admin for a new one.',offline:'No connection. Try again.',paused:'The app is closed for now.',
+en:{addHome:'Put the app on your phone',addIos:'iPhone: open this page in Safari, tap Share (square with arrow) › “Add to Home Screen” › Add.',addAnd:'Android: open this page in Chrome, tap ⋮ › “Add to Home screen” › Add.',addInApp:'If you opened the link inside Gmail or WhatsApp, first tap “Open in Safari / Chrome”.',hide:'Hide',home:'Home',schedule:'Schedule',requests:'Requests',pay:'Pay',me:'Me',hello:'Hello',scan:'Please scan your own QR code from Managish to open the app.',pinTitle:'Enter your PIN',pinHint:'The 4-digit PIN given by the admin',wrongPin:'Wrong PIN. Try again.',locked:'Too many tries. Wait 15 minutes.',badLink:'This QR code is not valid any more. Ask the admin for a new one.',offline:'No connection. Try again.',paused:'The app is closed for now.',
 needAnswer:'New schedule – please answer',approve:'Approve',notOk:'Not OK',whyNot:'What is the problem?',sent:'Sent to the admin',from:'From',off:'OFF',brk:'Break',noSched:'No schedule yet.',
 swapForYou:'Shift swap asked to you',accept:'Accept',decline:'Decline',docSoon:'Document expiring soon',expired:'Expired',expires:'Expires',lastReq:'My last requests',none:'Nothing yet.',
 newReq:'New request',adv:'Advance',leave:'Leave / vacation',swap:'Swap a shift',ot:'Extra hours',msg:'Message to admin',problem:'Report a problem',idea:'Idea / suggestion',
@@ -87,7 +89,7 @@ payslips:'My payslips',net:'Net salary',basic:'Basic salary',deduction:'Deductio
 myAdv:'My advances',deducted:'Deducted from',months:'month(s)',info:'My information',position:'Position',site:'Site',joined:'Joined',visa:'Visa',leaveBal:'Annual leave',leaveLeft:'days left',leaveUsed:'used this year',leaveNotYet:'Annual leave starts after 6 months of work.',leaveUnknown:'Ask the admin for your leave balance.',
 docs:'My documents',att:'My attendance',thisMonth:'This month',worked:'Days worked',hours:'Hours',lates:'Late arrivals',absences:'Absences',language:'Language',logout:'Log out of this phone',refresh:'Refresh',
 estimate:'Estimate – the admin confirms.',chooseOne:'Choose…',fill:'Please fill everything.',notSigned:'Not signed yet',status:'Status'},
-ar:{home:'الرئيسية',schedule:'الجدول',requests:'الطلبات',pay:'الراتب',me:'أنا',hello:'مرحباً',scan:'امسح رمز QR الخاص بك من مناقيش لفتح التطبيق.',pinTitle:'أدخل الرقم السري',pinHint:'الرقم المكوّن من 4 أرقام من الإدارة',wrongPin:'رقم خاطئ. حاول مرة أخرى.',locked:'محاولات كثيرة. انتظر 15 دقيقة.',badLink:'هذا الرمز لم يعد صالحاً. اطلب رمزاً جديداً من الإدارة.',offline:'لا يوجد اتصال. حاول مرة أخرى.',paused:'التطبيق مغلق حالياً.',
+ar:{addHome:'ضع التطبيق على هاتفك',addIos:'آيفون: افتح هذه الصفحة في Safari، اضغط مشاركة (مربع وسهم) › «إضافة إلى الشاشة الرئيسية» › إضافة.',addAnd:'أندرويد: افتح هذه الصفحة في Chrome، اضغط ⋮ › «إضافة إلى الشاشة الرئيسية» › إضافة.',addInApp:'إذا فتحت الرابط داخل Gmail أو واتساب، اضغط أولاً «فتح في Safari / Chrome».',hide:'إخفاء',home:'الرئيسية',schedule:'الجدول',requests:'الطلبات',pay:'الراتب',me:'أنا',hello:'مرحباً',scan:'امسح رمز QR الخاص بك من مناقيش لفتح التطبيق.',pinTitle:'أدخل الرقم السري',pinHint:'الرقم المكوّن من 4 أرقام من الإدارة',wrongPin:'رقم خاطئ. حاول مرة أخرى.',locked:'محاولات كثيرة. انتظر 15 دقيقة.',badLink:'هذا الرمز لم يعد صالحاً. اطلب رمزاً جديداً من الإدارة.',offline:'لا يوجد اتصال. حاول مرة أخرى.',paused:'التطبيق مغلق حالياً.',
 needAnswer:'جدول جديد – يرجى الرد',approve:'موافق',notOk:'غير موافق',whyNot:'ما هي المشكلة؟',sent:'تم الإرسال إلى الإدارة',from:'من',off:'إجازة',brk:'استراحة',noSched:'لا يوجد جدول بعد.',
 swapForYou:'طلب تبديل مناوبة لك',accept:'قبول',decline:'رفض',docSoon:'وثيقة تنتهي قريباً',expired:'منتهية',expires:'تنتهي',lastReq:'آخر طلباتي',none:'لا شيء بعد.',
 newReq:'طلب جديد',adv:'سلفة',leave:'إجازة',swap:'تبديل مناوبة',ot:'ساعات إضافية',msg:'رسالة للإدارة',problem:'الإبلاغ عن مشكلة',idea:'فكرة / اقتراح',
@@ -101,7 +103,7 @@ payslips:'قسائم راتبي',net:'صافي الراتب',basic:'الراتب
 myAdv:'سلفي',deducted:'تخصم من',months:'شهر',info:'معلوماتي',position:'الوظيفة',site:'الموقع',joined:'تاريخ الالتحاق',visa:'التأشيرة',leaveBal:'الإجازة السنوية',leaveLeft:'يوم متبقٍ',leaveUsed:'مستخدمة هذا العام',leaveNotYet:'تبدأ الإجازة السنوية بعد 6 أشهر من العمل.',leaveUnknown:'اسأل الإدارة عن رصيد إجازتك.',
 docs:'وثائقي',att:'حضوري',thisMonth:'هذا الشهر',worked:'أيام العمل',hours:'الساعات',lates:'التأخير',absences:'الغياب',language:'اللغة',logout:'تسجيل الخروج من هذا الهاتف',refresh:'تحديث',
 estimate:'تقدير – الإدارة تؤكد.',chooseOne:'اختر…',fill:'يرجى ملء كل الحقول.',notSigned:'لم يتم التوقيع بعد',status:'الحالة'},
-tl:{home:'Home',schedule:'Schedule',requests:'Requests',pay:'Sahod',me:'Ako',hello:'Hello',scan:'I-scan ang sarili mong QR code mula sa Managish para buksan ang app.',pinTitle:'Ilagay ang iyong PIN',pinHint:'Ang 4-digit na PIN mula sa admin',wrongPin:'Mali ang PIN. Subukan ulit.',locked:'Sobrang daming subok. Maghintay ng 15 minuto.',badLink:'Hindi na valid ang QR code na ito. Humingi ng bago sa admin.',offline:'Walang koneksyon. Subukan ulit.',paused:'Sarado muna ang app.',
+tl:{addHome:'Ilagay ang app sa phone mo',addIos:'iPhone: buksan ang page na ito sa Safari, pindutin ang Share (kahon na may arrow) › “Add to Home Screen” › Add.',addAnd:'Android: buksan ang page na ito sa Chrome, pindutin ang ⋮ › “Add to Home screen” › Add.',addInApp:'Kung binuksan mo ang link sa loob ng Gmail o WhatsApp, pindutin muna ang “Open in Safari / Chrome”.',hide:'Itago',home:'Home',schedule:'Schedule',requests:'Requests',pay:'Sahod',me:'Ako',hello:'Hello',scan:'I-scan ang sarili mong QR code mula sa Managish para buksan ang app.',pinTitle:'Ilagay ang iyong PIN',pinHint:'Ang 4-digit na PIN mula sa admin',wrongPin:'Mali ang PIN. Subukan ulit.',locked:'Sobrang daming subok. Maghintay ng 15 minuto.',badLink:'Hindi na valid ang QR code na ito. Humingi ng bago sa admin.',offline:'Walang koneksyon. Subukan ulit.',paused:'Sarado muna ang app.',
 needAnswer:'Bagong schedule – pakisagot',approve:'Approve',notOk:'Hindi OK',whyNot:'Ano ang problema?',sent:'Naipadala sa admin',from:'Mula',off:'OFF',brk:'Break',noSched:'Wala pang schedule.',
 swapForYou:'May humihingi ng palit ng shift sa iyo',accept:'Tanggapin',decline:'Tanggihan',docSoon:'Dokumentong malapit nang mag-expire',expired:'Expired',expires:'Mag-e-expire',lastReq:'Mga huling request ko',none:'Wala pa.',
 newReq:'Bagong request',adv:'Advance (bale)',leave:'Leave / bakasyon',swap:'Palit ng shift',ot:'Overtime',msg:'Mensahe sa admin',problem:'Mag-report ng problema',idea:'Ideya / suhestiyon',
@@ -125,7 +127,9 @@ const ls={get:k=>{try{return localStorage.getItem('ms_'+k)||'';}catch(e){return 
   if(!u&&d&&/^[\w-]{20,}$/.test(d))u='https://script.google.com/macros/s/'+d+'/exec';
   if(u&&!/^https:\/\/script\.google\.com\//.test(u)){try{u=decodeURIComponent(u);}catch(e){}}
   if(t&&u){if(t!==ls.get('t'))ls.del('pin');ls.set('t',t);ls.set('u',u);}
-  if(location.search||location.hash)history.replaceState(null,'',location.pathname);})();
+  /* keep the person's link in the address, so "Add to Home Screen" opens their own app */
+  const lt=ls.get('t'),lu=ls.get('u');const dm=(lu.match(/\/macros\/s\/([\w-]+)\/exec/)||[])[1];
+  if(lt&&lu)history.replaceState(null,'',location.pathname+(dm?'?d='+dm:'?u='+encodeURIComponent(lu))+'&t='+lt);})();
 let LANG=ls.get('lang')||'en',PIN=ls.get('pin'),B=null,TAB='home';
 const T=k=>(TXT[LANG]&&TXT[LANG][k])||TXT.en[k]||k;
 const $=s=>document.querySelector(s);
@@ -202,11 +206,13 @@ function vHome(){
   ${sw.map(r=>`<div class="card"><h3>🔁 ${T('swapForYou')}</h3><div><b>${esc(r.name)}</b> · ${fd(r.data.date)}${r.data.withDate?' ↔ '+fd(r.data.withDate):''}</div>${r.text?`<div class="mu">${esc(r.text)}</div>`:''}
     <div class="row"><button class="btn ok" data-sw="${r.id}" data-ok="1">${T('accept')}</button><button class="btn no" data-sw="${r.id}" data-ok="">${T('decline')}</button></div></div>`).join('')}
   ${ds.map(d=>`<div class="notice ${d.expiry<B.today?'bad':''}">📄 <b>${esc(d.type)}</b> – ${d.expiry<B.today?T('expired'):T('expires')} ${fdl(d.expiry)}</div>`).join('')}
+  ${!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)&&!ls.get('hideAdd')?`<div class="card" style="border-color:var(--ac)"><h3>📲 ${T('addHome')}</h3><div class="sm">${/android/i.test(navigator.userAgent)?T('addAnd'):T('addIos')}</div><div class="sm mu">${T('addInApp')}</div><button class="btn" id="hideAdd">${T('hide')}</button></div>`:''}
   <div class="grid">${['adv','leave','swap','msg'].map(k=>`<button class="tile" data-new="${k}"><span class="i" aria-hidden="true">${TYPE_ICON[k]}</span><b>${typeName(k)}</b></button>`).join('')}</div>
   <div class="card"><h3>${T('lastReq')}</h3>${B.reqs.filter(r=>r.type!=='sched'||!r.data.ok).slice(0,4).map(reqLine).join('')||`<div class="mu">${T('none')}</div>`}</div>
   <button class="btn" id="rf">🔄 ${T('refresh')}</button>`;
   wireSched();document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>newReq(b.dataset.new));
   document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await call('swapReply',{id:b.dataset.sw,ok:!!b.dataset.ok});if(!r.ok)throw 0;toast(T('sent'));await load();}catch(e){b.disabled=false;toast(T('offline'));}});
+  const ha=$('#hideAdd');if(ha)ha.onclick=()=>{ls.set('hideAdd','1');vHome();};
   $('#rf').onclick=()=>{$('#main').innerHTML='<div class="card center mu">…</div>';load();};
 }
 function schedCard(e,ask){
