@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B7674C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Managish Staff">
+<title>Managish Staff</title>
+<style>
+:root{--bg:#f7f2ec;--card:#fff;--ink:#2b2420;--mu:#7a6f66;--line:#e6dcd2;--ac:#b7674c;--ac2:#8f4c35;--acs:#f6e3da;--ok:#2b7445;--oks:#dcefe2;--bad:#a3283a;--bads:#f6dde0;--warn:#9a650a;--warns:#f7ebcf}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.2}
+.top{position:sticky;top:0;z-index:5;background:var(--ac);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 18px 14px}
+.top h1{font-size:1.25rem}.top .s{opacity:.85;font-size:.9rem}
+main{max-width:640px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:1.02rem}
+.mu{color:var(--mu)}.sm{font-size:.88rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.no{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:92px;display:flex;flex-direction:column;gap:4px;text-align:start;cursor:pointer}
+.tile b{font-size:1rem}.tile .i{font-size:1.5rem}
+.chip{display:inline-block;font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#eee;color:var(--mu);white-space:nowrap}
+.chip.ok{background:var(--oks);color:var(--ok)}.chip.bad{background:var(--bads);color:var(--bad)}.chip.warn{background:var(--warns);color:var(--warn)}.chip.ac{background:var(--acs);color:var(--ac2)}
+.it{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.kv{display:flex;justify-content:space-between;gap:10px}.kv b{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:.92rem}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}
+.notice{border-radius:12px;padding:10px 12px;background:var(--warns);font-size:.92rem}.notice.bad{background:var(--bads)}.notice.ok{background:var(--oks)}
+nav.bot{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.bot button{border:0;background:none;padding:8px 2px 10px;font-size:.72rem;font-weight:650;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav.bot button .i{font-size:1.35rem}
+nav.bot button[aria-current=true]{color:var(--ac)}
+nav.bot .dot{position:absolute;top:6px;inset-inline-end:28%;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:.7rem;display:grid;place-items:center;padding:0 4px}
+.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:.85rem;font-weight:650;color:var(--mu)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:48px;width:100%}
+.field textarea{min-height:100px}
+.ov{position:fixed;inset:0;background:rgba(30,20,15,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.sheet .h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pin{display:flex;justify-content:center;gap:12px;margin:10px 0}
+.pin span{width:18px;height:18px;border-radius:50%;border:2px solid var(--ac)}.pin span.f{background:var(--ac)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto}
+.pad button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:1.5rem;font-weight:600}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;z-index:40;max-width:calc(100% - 32px)}
+.center{text-align:center}
+.lang{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.lang button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:650}
+.lang button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--mu);border-radius:12px;touch-action:none}
+.pre{white-space:pre-line}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="hT">Managish Staff</h1><div class="s" id="hS"></div></header>
+<main id="main"><div class="card center mu">…</div></main>
+<nav class="bot" id="nav" hidden></nav>
+<div id="sheetRoot"></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+/* ---------------- texts (English / Arabic / Tagalog) ---------------- */
+const TXT={
+en:{home:'Home',schedule:'Schedule',requests:'Requests',pay:'Pay',me:'Me',hello:'Hello',scan:'Please scan your own QR code from Managish to open the app.',pinTitle:'Enter your PIN',pinHint:'The 4-digit PIN given by the admin',wrongPin:'Wrong PIN. Try again.',locked:'Too many tries. Wait 15 minutes.',badLink:'This QR code is not valid any more. Ask the admin for a new one.',offline:'No connection. Try again.',paused:'The app is closed for now.',
+needAnswer:'New schedule – please answer',approve:'Approve',notOk:'Not OK',whyNot:'What is the problem?',sent:'Sent to the admin',from:'From',off:'OFF',brk:'Break',noSched:'No schedule yet.',
+swapForYou:'Shift swap asked to you',accept:'Accept',decline:'Decline',docSoon:'Document expiring soon',expired:'Expired',expires:'Expires',lastReq:'My last requests',none:'Nothing yet.',
+newReq:'New request',adv:'Advance',leave:'Leave / vacation',swap:'Swap a shift',ot:'Extra hours',msg:'Message to admin',problem:'Report a problem',idea:'Idea / suggestion',
+amount:'Amount (AED)',reason:'Reason',send:'Send',cancel:'Cancel',dateFrom:'First day',dateTo:'Last day',kind:'Type',annual:'Annual leave',unpaid:'Unpaid leave',emergency:'Emergency leave',
+swapDate:'Date of your shift',swapWith:'Colleague who takes it',swapWithDate:'Day you work for them (optional)',swapReason:'Reason',sick:'Sick (urgent)',other:'Other reason',
+swapRules:'Rules: ask at least 2 days before. If you are sick, at least 1 day before. Your colleague must accept first, then the admin decides. Maximum 2 swaps a month.',
+swapLate:'Too late: a swap must be asked at least 2 days before.',swapSick:'Too late: even when sick, ask at least 1 day before.',swapMax:'You already have 2 swaps this month.',swapWho:'Choose a colleague from your team.',
+otDate:'Date',otHours:'Hours',where:'Where (station, machine, area)',writeHere:'Write here…',
+st_new:'Waiting',st_colleague:'Waiting for colleague',st_approved:'Approved',st_rejected:'Rejected',st_declined:'Colleague declined',adminNote:'Admin',
+payslips:'My payslips',net:'Net salary',basic:'Basic salary',deduction:'Deductions',bonus:'Bonus / extra',advance:'Advance',daysW:'Working days',reasons:'Details',sign:'Sign my payslip',signed:'Signed',signHere:'Sign with your finger',clear:'Clear',save:'Save',
+myAdv:'My advances',deducted:'Deducted from',months:'month(s)',info:'My information',position:'Position',site:'Site',joined:'Joined',visa:'Visa',leaveBal:'Annual leave',leaveLeft:'days left',leaveUsed:'used this year',leaveNotYet:'Annual leave starts after 6 months of work.',leaveUnknown:'Ask the admin for your leave balance.',
+docs:'My documents',att:'My attendance',thisMonth:'This month',worked:'Days worked',hours:'Hours',lates:'Late arrivals',absences:'Absences',language:'Language',logout:'Log out of this phone',refresh:'Refresh',
+estimate:'Estimate – the admin confirms.',chooseOne:'Choose…',fill:'Please fill everything.',notSigned:'Not signed yet',status:'Status'},
+ar:{home:'الرئيسية',schedule:'الجدول',requests:'الطلبات',pay:'الراتب',me:'أنا',hello:'مرحباً',scan:'امسح رمز QR الخاص بك من مناقيش لفتح التطبيق.',pinTitle:'أدخل الرقم السري',pinHint:'الرقم المكوّن من 4 أرقام من الإدارة',wrongPin:'رقم خاطئ. حاول مرة أخرى.',locked:'محاولات كثيرة. انتظر 15 دقيقة.',badLink:'هذا الرمز لم يعد صالحاً. اطلب رمزاً جديداً من الإدارة.',offline:'لا يوجد اتصال. حاول مرة أخرى.',paused:'التطبيق مغلق حالياً.',
+needAnswer:'جدول جديد – يرجى الرد',approve:'موافق',notOk:'غير موافق',whyNot:'ما هي المشكلة؟',sent:'تم الإرسال إلى الإدارة',from:'من',off:'إجازة',brk:'استراحة',noSched:'لا يوجد جدول بعد.',
+swapForYou:'طلب تبديل مناوبة لك',accept:'قبول',decline:'رفض',docSoon:'وثيقة تنتهي قريباً',expired:'منتهية',expires:'تنتهي',lastReq:'آخر طلباتي',none:'لا شيء بعد.',
+newReq:'طلب جديد',adv:'سلفة',leave:'إجازة',swap:'تبديل مناوبة',ot:'ساعات إضافية',msg:'رسالة للإدارة',problem:'الإبلاغ عن مشكلة',idea:'فكرة / اقتراح',
+amount:'المبلغ (درهم)',reason:'السبب',send:'إرسال',cancel:'إلغاء',dateFrom:'أول يوم',dateTo:'آخر يوم',kind:'النوع',annual:'إجازة سنوية',unpaid:'إجازة بدون راتب',emergency:'إجازة طارئة',
+swapDate:'تاريخ مناوبتك',swapWith:'الزميل الذي يأخذها',swapWithDate:'اليوم الذي تعمل فيه بدلاً عنه (اختياري)',swapReason:'السبب',sick:'مرض (عاجل)',other:'سبب آخر',
+swapRules:'القواعد: اطلب قبل يومين على الأقل. في حالة المرض، قبل يوم واحد على الأقل. يجب أن يوافق زميلك أولاً ثم تقرر الإدارة. حد أقصى تبديلان في الشهر.',
+swapLate:'متأخر: يجب طلب التبديل قبل يومين على الأقل.',swapSick:'متأخر: حتى في حالة المرض، اطلب قبل يوم واحد على الأقل.',swapMax:'لديك تبديلان هذا الشهر بالفعل.',swapWho:'اختر زميلاً من فريقك.',
+otDate:'التاريخ',otHours:'الساعات',where:'المكان (المحطة، الجهاز، المنطقة)',writeHere:'اكتب هنا…',
+st_new:'قيد الانتظار',st_colleague:'بانتظار الزميل',st_approved:'مقبول',st_rejected:'مرفوض',st_declined:'رفض الزميل',adminNote:'الإدارة',
+payslips:'قسائم راتبي',net:'صافي الراتب',basic:'الراتب الأساسي',deduction:'الخصومات',bonus:'مكافأة / إضافي',advance:'سلفة',daysW:'أيام العمل',reasons:'التفاصيل',sign:'توقيع القسيمة',signed:'تم التوقيع',signHere:'وقّع بإصبعك',clear:'مسح',save:'حفظ',
+myAdv:'سلفي',deducted:'تخصم من',months:'شهر',info:'معلوماتي',position:'الوظيفة',site:'الموقع',joined:'تاريخ الالتحاق',visa:'التأشيرة',leaveBal:'الإجازة السنوية',leaveLeft:'يوم متبقٍ',leaveUsed:'مستخدمة هذا العام',leaveNotYet:'تبدأ الإجازة السنوية بعد 6 أشهر من العمل.',leaveUnknown:'اسأل الإدارة عن رصيد إجازتك.',
+docs:'وثائقي',att:'حضوري',thisMonth:'هذا الشهر',worked:'أيام العمل',hours:'الساعات',lates:'التأخير',absences:'الغياب',language:'اللغة',logout:'تسجيل الخروج من هذا الهاتف',refresh:'تحديث',
+estimate:'تقدير – الإدارة تؤكد.',chooseOne:'اختر…',fill:'يرجى ملء كل الحقول.',notSigned:'لم يتم التوقيع بعد',status:'الحالة'},
+tl:{home:'Home',schedule:'Schedule',requests:'Requests',pay:'Sahod',me:'Ako',hello:'Hello',scan:'I-scan ang sarili mong QR code mula sa Managish para buksan ang app.',pinTitle:'Ilagay ang iyong PIN',pinHint:'Ang 4-digit na PIN mula sa admin',wrongPin:'Mali ang PIN. Subukan ulit.',locked:'Sobrang daming subok. Maghintay ng 15 minuto.',badLink:'Hindi na valid ang QR code na ito. Humingi ng bago sa admin.',offline:'Walang koneksyon. Subukan ulit.',paused:'Sarado muna ang app.',
+needAnswer:'Bagong schedule – pakisagot',approve:'Approve',notOk:'Hindi OK',whyNot:'Ano ang problema?',sent:'Naipadala sa admin',from:'Mula',off:'OFF',brk:'Break',noSched:'Wala pang schedule.',
+swapForYou:'May humihingi ng palit ng shift sa iyo',accept:'Tanggapin',decline:'Tanggihan',docSoon:'Dokumentong malapit nang mag-expire',expired:'Expired',expires:'Mag-e-expire',lastReq:'Mga huling request ko',none:'Wala pa.',
+newReq:'Bagong request',adv:'Advance (bale)',leave:'Leave / bakasyon',swap:'Palit ng shift',ot:'Overtime',msg:'Mensahe sa admin',problem:'Mag-report ng problema',idea:'Ideya / suhestiyon',
+amount:'Halaga (AED)',reason:'Dahilan',send:'Ipadala',cancel:'Kanselahin',dateFrom:'Unang araw',dateTo:'Huling araw',kind:'Uri',annual:'Annual leave',unpaid:'Leave na walang sahod',emergency:'Emergency leave',
+swapDate:'Petsa ng shift mo',swapWith:'Kasamahang papalit',swapWithDate:'Araw na papalitan mo siya (optional)',swapReason:'Dahilan',sick:'May sakit (urgent)',other:'Ibang dahilan',
+swapRules:'Patakaran: humingi ng hindi bababa sa 2 araw bago. Kung may sakit, hindi bababa sa 1 araw bago. Dapat pumayag muna ang kasamahan mo, saka magdedesisyon ang admin. Hanggang 2 palit lang bawat buwan.',
+swapLate:'Huli na: dapat humingi ng palit 2 araw bago man lang.',swapSick:'Huli na: kahit may sakit, humingi 1 araw bago man lang.',swapMax:'May 2 palit ka na ngayong buwan.',swapWho:'Pumili ng kasamahan sa team mo.',
+otDate:'Petsa',otHours:'Oras',where:'Saan (station, makina, lugar)',writeHere:'Isulat dito…',
+st_new:'Naghihintay',st_colleague:'Naghihintay sa kasamahan',st_approved:'Approved',st_rejected:'Rejected',st_declined:'Tinanggihan ng kasamahan',adminNote:'Admin',
+payslips:'Mga payslip ko',net:'Net na sahod',basic:'Basic na sahod',deduction:'Mga kaltas',bonus:'Bonus / extra',advance:'Advance',daysW:'Araw ng trabaho',reasons:'Detalye',sign:'Pirmahan ang payslip',signed:'Napirmahan',signHere:'Pumirma gamit ang daliri',clear:'Burahin',save:'I-save',
+myAdv:'Mga advance ko',deducted:'Kakaltasin mula',months:'buwan',info:'Impormasyon ko',position:'Posisyon',site:'Lugar',joined:'Petsa ng pagpasok',visa:'Visa',leaveBal:'Annual leave',leaveLeft:'araw na natitira',leaveUsed:'nagamit ngayong taon',leaveNotYet:'Magsisimula ang annual leave pagkatapos ng 6 na buwan.',leaveUnknown:'Tanungin ang admin tungkol sa leave mo.',
+docs:'Mga dokumento ko',att:'Attendance ko',thisMonth:'Ngayong buwan',worked:'Araw na pumasok',hours:'Oras',lates:'Late',absences:'Absent',language:'Wika',logout:'Mag-log out sa phone na ito',refresh:'I-refresh',
+estimate:'Tantiya lang – kukumpirmahin ng admin.',chooseOne:'Pumili…',fill:'Pakipunan lahat.',notSigned:'Hindi pa napirmahan',status:'Status'}};
+const LANGS=[['en','English'],['ar','العربية'],['tl','Tagalog']];
+
+/* ---------------- state ---------------- */
+const ls={get:k=>{try{return localStorage.getItem('ms_'+k)||'';}catch(e){return '';}},set:(k,v)=>{try{localStorage.setItem('ms_'+k,v);}catch(e){}},del:k=>{try{localStorage.removeItem('ms_'+k);}catch(e){}}};
+const H=new URLSearchParams(location.hash.slice(1));
+if(H.get('t')&&H.get('u')){if(H.get('t')!==ls.get('t'))ls.del('pin');ls.set('t',H.get('t'));ls.set('u',H.get('u'));history.replaceState(null,'',location.pathname);}
+let LANG=ls.get('lang')||'en',PIN=ls.get('pin'),B=null,TAB='home';
+const T=k=>(TXT[LANG]&&TXT[LANG][k])||TXT.en[k]||k;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const loc=()=>LANG==='ar'?'ar-AE':LANG==='tl'?'fil-PH':'en-GB';
+const fd=k=>k?new Date(k+'T12:00').toLocaleDateString(loc(),{weekday:'short',day:'numeric',month:'short'}):'';
+const fdl=k=>k?new Date(k+'T12:00').toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'}):'';
+const fm=m=>{const [y,mo]=String(m).split('-').map(Number);return new Date(y,mo-1,15).toLocaleDateString(loc(),{month:'long',year:'numeric'});};
+const addD=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200);}
+function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';}
+applyLang();
+
+/* ---------------- server ---------------- */
+async function call(op,data){
+  const u=ls.get('u'),t=ls.get('t');const base=u+(u.includes('?')?'&':'?')+'a=st&op='+op+'&t='+encodeURIComponent(t)+'&pin='+encodeURIComponent(PIN||'');
+  let url=base;const j=data?JSON.stringify(data):'';
+  if(j&&j.length>1500){const k=Math.random().toString(36).slice(2,10);const parts=j.match(/[\s\S]{1,1500}/g);
+    for(let i=0;i<parts.length;i++){const r=await fetch(u+(u.includes('?')?'&':'?')+'a=st&op=chunk&t='+encodeURIComponent(t)+'&k='+k+'&i='+i+'&c='+encodeURIComponent(parts[i]));if(!r.ok)throw new Error('offline');}
+    url+='&ck='+k+'&n='+parts.length;}
+  else if(j)url+='&d='+encodeURIComponent(j);
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('offline');return r.json();
+}
+function errText(e){return {pin:T('wrongPin'),locked:T('locked'),link:T('badLink'),paused:T('paused'),swapLate:T('swapLate'),swapSick:T('swapSick'),swapMax:T('swapMax'),swapWho:T('swapWho'),amount:T('fill'),dates:T('fill')}[e]||T('offline');}
+
+/* ---------------- screens ---------------- */
+function noLink(){$('#main').innerHTML=`<div class="card center"><div style="font-size:3rem">📱</div><p>${T('scan')}</p></div>${langPicker()}`;wireLang(noLink);}
+function langPicker(){return `<div class="lang" role="group" aria-label="${T('language')}">${LANGS.map(([k,l])=>`<button data-lang="${k}" aria-pressed="${LANG===k}">${l}</button>`).join('')}</div>`;}
+function wireLang(again){document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async()=>{LANG=b.dataset.lang;ls.set('lang',LANG);applyLang();if(B&&PIN){try{call('lang',{lang:LANG});}catch(e){}}again();});}
+function pinScreen(msg){
+  $('#nav').hidden=true;$('#hS').textContent='';let v='';
+  const draw=()=>{$('#pinDots').innerHTML=[0,1,2,3].map(i=>`<span class="${i<v.length?'f':''}"></span>`).join('');};
+  $('#main').innerHTML=`<div class="card center"><h2>${T('pinTitle')}</h2><div class="mu sm">${T('pinHint')}</div><div class="pin" id="pinDots"></div>${msg?`<div class="notice bad">${esc(msg)}</div>`:''}
+   <div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}" aria-label="${k==='⌫'?'delete':k}">${k}</button>`).join('')}</div></div>${langPicker()}`;
+  draw();wireLang(()=>pinScreen(msg));
+  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{const k=b.dataset.k;if(k==='⌫')v=v.slice(0,-1);else if(v.length<4)v+=k;draw();
+    if(v.length===4){PIN=v;$('#main').querySelector('.pad').style.opacity=.4;try{const r=await call('load');if(!r.ok){PIN='';return pinScreen(errText(r.err));}ls.set('pin',PIN);B=r;start();}catch(e){PIN='';pinScreen(T('offline'));}}});
+}
+async function load(){try{const r=await call('load');if(!r.ok){if(r.err==='pin'){ls.del('pin');PIN='';return pinScreen();}$('#main').innerHTML=`<div class="card"><div class="notice bad">${esc(errText(r.err))}</div></div>`;return;}B=r;if(B.me.lang&&!ls.get('lang')){LANG=B.me.lang;ls.set('lang',LANG);applyLang();}start();}
+  catch(e){$('#main').innerHTML=`<div class="card"><div class="notice bad">${T('offline')}</div><button class="btn p" id="again">${T('refresh')}</button></div>`;$('#again').onclick=load;}}
+function start(){$('#hT').textContent=T('hello')+' '+B.me.name;$('#hS').textContent=(B.me.position||'')+(B.me.site?' · '+B.me.site:'');renderNav();render();}
+
+/* ---------------- helpers on the data ---------------- */
+const t12=s=>{if(!s)return '';const [h,m]=s.split(':').map(Number);return ((h%12)||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?'am':'pm');};
+function dayTxt(d){if(!d)return '–';if(d.off)return `<span class="chip bad">${T('off')}</span>`;if(!d.start)return '–';let t=t12(d.start)+'–'+t12(d.end);if(d.s2&&d.e2)t+=' / '+t12(d.s2)+'–'+t12(d.e2);
+  const b=[d.b1s&&d.b1e?t12(d.b1s)+'–'+t12(d.b1e):'',d.b2s&&d.b2e?t12(d.b2s)+'–'+t12(d.b2e):''].filter(Boolean).join(', ');return `<b>${t}</b>${b?`<div class="mu sm">${T('brk')} ${b}</div>`:''}`;}
+const WEEK=[1,2,3,4,5,6,0];
+const wdName=i=>new Date(2026,10,1+((i-0+7)%7)).toLocaleDateString(loc(),{weekday:'long'}); // 1 Nov 2026 is a Sunday
+function curEntries(){const L=(B.sched||[]).slice().sort((a,b)=>a.from.localeCompare(b.from));const t=B.today;let cur=null;const next=[];for(const e of L){if(e.from<=t)cur=e;else next.push(e);}return [cur,...next].filter(Boolean);}
+function answered(from){return B.reqs.some(r=>r.type==='sched'&&r.data.from===from);}
+function toAnswer(){return curEntries().filter(e=>!answered(e.from)&&(e.from>=addD(B.today,-14)));}
+function docsSoon(){const lim=addD(B.today,30);return (B.docs||[]).filter(d=>d.expiry&&d.expiry<=lim);}
+function stChip(s){const c={approved:'ok',rejected:'bad',declined:'bad',new:'warn',colleague:'warn'}[s]||'';return `<span class="chip ${c}">${T('st_'+s)}</span>`;}
+const TYPE_ICON={sched:'🗓️',swap:'🔁',adv:'💵',leave:'🌴',ot:'⏱️',msg:'✉️',problem:'⚠️',idea:'💡'};
+const typeName=k=>({sched:T('schedule'),swap:T('swap'),adv:T('adv'),leave:T('leave'),ot:T('ot'),msg:T('msg'),problem:T('problem'),idea:T('idea')}[k]||k);
+function reqLine(r){const d=r.data||{};let s='';
+  if(r.type==='adv')s=money(d.amount)+' AED';if(r.type==='leave')s=fdl(d.from)+' → '+fdl(d.to)+' ('+d.days+')';if(r.type==='swap')s=fd(d.date)+' · '+esc(d.withName);if(r.type==='ot')s=fd(d.date)+' · '+d.hours+' h';
+  if(r.type==='sched')s=T('from')+' '+fd(d.from)+' · '+(d.ok?T('approve'):T('notOk'));
+  return `<div class="it"><div><b>${TYPE_ICON[r.type]||''} ${typeName(r.type)}</b>${r.urgent?' <span class="chip bad">!</span>':''}<div class="mu sm">${s}${s&&r.text?' · ':''}${r.text?esc(r.text.slice(0,90)):''}</div>${r.note?`<div class="sm"><b>${T('adminNote')}:</b> ${esc(r.note)}</div>`:''}</div><div>${stChip(r.status)}</div></div>`;}
+
+/* ---------------- nav ---------------- */
+const NAV=[['home','🏠'],['sched','🗓️'],['req','📝'],['pay','💵'],['me','👤']];
+function renderNav(){const n=toAnswer().length+(B.swapsForMe||[]).length;
+  $('#nav').hidden=false;$('#nav').innerHTML=NAV.map(([k,i])=>`<button data-t="${k}" aria-current="${TAB===k}"><span class="i" aria-hidden="true">${i}</span>${T({home:'home',sched:'schedule',req:'requests',pay:'pay',me:'me'}[k])}${k==='home'&&n?`<span class="dot">${n}</span>`:''}</button>`).join('');
+  $('#nav').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderNav();render();scrollTo(0,0);});}
+function render(){({home:vHome,sched:vSched,req:vReq,pay:vPay,me:vMe})[TAB]();}
+
+/* ---------------- HOME ---------------- */
+function vHome(){
+  const ta=toAnswer(),sw=B.swapsForMe||[],ds=docsSoon();
+  $('#main').innerHTML=`
+  ${ta.map(e=>schedCard(e,true)).join('')}
+  ${sw.map(r=>`<div class="card"><h3>🔁 ${T('swapForYou')}</h3><div><b>${esc(r.name)}</b> · ${fd(r.data.date)}${r.data.withDate?' ↔ '+fd(r.data.withDate):''}</div>${r.text?`<div class="mu">${esc(r.text)}</div>`:''}
+    <div class="row"><button class="btn ok" data-sw="${r.id}" data-ok="1">${T('accept')}</button><button class="btn no" data-sw="${r.id}" data-ok="">${T('decline')}</button></div></div>`).join('')}
+  ${ds.map(d=>`<div class="notice ${d.expiry<B.today?'bad':''}">📄 <b>${esc(d.type)}</b> – ${d.expiry<B.today?T('expired'):T('expires')} ${fdl(d.expiry)}</div>`).join('')}
+  <div class="grid">${['adv','leave','swap','msg'].map(k=>`<button class="tile" data-new="${k}"><span class="i" aria-hidden="true">${TYPE_ICON[k]}</span><b>${typeName(k)}</b></button>`).join('')}</div>
+  <div class="card"><h3>${T('lastReq')}</h3>${B.reqs.filter(r=>r.type!=='sched'||!r.data.ok).slice(0,4).map(reqLine).join('')||`<div class="mu">${T('none')}</div>`}</div>
+  <button class="btn" id="rf">🔄 ${T('refresh')}</button>`;
+  wireSched();document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>newReq(b.dataset.new));
+  document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await call('swapReply',{id:b.dataset.sw,ok:!!b.dataset.ok});if(!r.ok)throw 0;toast(T('sent'));await load();}catch(e){b.disabled=false;toast(T('offline'));}});
+  $('#rf').onclick=()=>{$('#main').innerHTML='<div class="card center mu">…</div>';load();};
+}
+function schedCard(e,ask){
+  return `<div class="card"><h3>${ask?'🔔 '+T('needAnswer'):'🗓️ '+T('from')+' '+fdl(e.from)}</h3>${ask?`<div class="mu sm">${T('from')} ${fdl(e.from)}</div>`:''}
+   <table>${WEEK.map(i=>`<tr><td>${wdName(i)}</td><td>${dayTxt(e.days&&e.days[i])}</td></tr>`).join('')}</table>
+   ${ask?`<div class="row"><button class="btn ok" data-sa="${e.from}">✅ ${T('approve')}</button><button class="btn no" data-sn="${e.from}">${T('notOk')}</button></div>`:answered(e.from)?'':`<div class="row"><button class="btn ok" data-sa="${e.from}">✅ ${T('approve')}</button><button class="btn no" data-sn="${e.from}">${T('notOk')}</button></div>`}</div>`;}
+function wireSched(){
+  document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>sendReq({type:'sched',data:{from:b.dataset.sa,ok:true}},b));
+  document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>form(T('notOk'),`<div class="field"><label for="x-t">${T('whyNot')}</label><textarea id="x-t" placeholder="${T('writeHere')}"></textarea></div>`,
+    ()=>{const t=$('#x-t').value.trim();if(!t)return toast(T('fill'));return {type:'sched',data:{from:b.dataset.sn,ok:false},text:t};}));
+}
+
+/* ---------------- SCHEDULE ---------------- */
+function vSched(){const L=curEntries();
+  $('#main').innerHTML=`${L.map(e=>schedCard(e,false)).join('')||`<div class="card mu">${T('noSched')}</div>`}<button class="btn p" id="swb">🔁 ${T('swap')}</button>`;
+  wireSched();$('#swb').onclick=()=>newReq('swap');}
+
+/* ---------------- REQUESTS ---------------- */
+function vReq(){
+  $('#main').innerHTML=`<h2>${T('newReq')}</h2><div class="grid">${['adv','leave','swap','ot','msg','problem','idea'].map(k=>`<button class="tile" data-new="${k}"><span class="i" aria-hidden="true">${TYPE_ICON[k]}</span><b>${typeName(k)}</b></button>`).join('')}</div>
+   <div class="card"><h3>${T('lastReq')}</h3>${B.reqs.map(reqLine).join('')||`<div class="mu">${T('none')}</div>`}</div>`;
+  document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>newReq(b.dataset.new));
+}
+const tx=(id,lab)=>`<div class="field"><label for="${id}">${lab}</label><textarea id="${id}" placeholder="${T('writeHere')}"></textarea></div>`;
+function newReq(k){
+  const t=B.today;
+  if(k==='adv')return form(T('adv'),`<div class="field"><label for="x-a">${T('amount')}</label><input id="x-a" type="number" inputmode="decimal" min="1" step="1"></div>${tx('x-t',T('reason'))}`,
+    ()=>{const a=+$('#x-a').value;if(!(a>0))return toast(T('fill'));return {type:'adv',data:{amount:a},text:$('#x-t').value.trim()};});
+  if(k==='leave')return form(T('leave'),`<div class="field"><label for="x-k">${T('kind')}</label><select id="x-k"><option value="annual">${T('annual')}</option><option value="unpaid">${T('unpaid')}</option><option value="emergency">${T('emergency')}</option></select></div>
+     <div class="field"><label for="x-f">${T('dateFrom')}</label><input id="x-f" type="date" min="${t}"></div><div class="field"><label for="x-to">${T('dateTo')}</label><input id="x-to" type="date" min="${t}"></div>${tx('x-t',T('reason'))}
+     ${leaveTxt()}`,()=>{const f=$('#x-f').value,to=$('#x-to').value;if(!f||!to||to<f)return toast(T('fill'));return {type:'leave',data:{from:f,to,kind:$('#x-k').value},text:$('#x-t').value.trim()};});
+  if(k==='swap'){const cols=B.colleagues||[];
+    const html=`<div class="notice">${T('swapRules')}</div>
+     <div class="field"><label for="x-r">${T('swapReason')}</label><select id="x-r"><option value="other">${T('other')}</option><option value="sick">${T('sick')}</option></select></div>
+     <div class="field"><label for="x-d">${T('swapDate')}</label><input id="x-d" type="date" min="${addD(t,2)}"></div>
+     <div class="field"><label for="x-w">${T('swapWith')}</label><select id="x-w"><option value="">${T('chooseOne')}</option>${cols.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+     <div class="field"><label for="x-wd">${T('swapWithDate')}</label><input id="x-wd" type="date" min="${t}"></div>${tx('x-t',T('reason'))}`;
+    form(T('swap'),html,()=>{const d=$('#x-d').value,w=$('#x-w').value,r=$('#x-r').value;if(!d||!w)return toast(T('fill'));
+      if(d<addD(t,r==='sick'?1:2))return toast(T(r==='sick'?'swapSick':'swapLate'));return {type:'swap',data:{date:d,withSid:w,reason:r,withDate:$('#x-wd').value},text:$('#x-t').value.trim()};});
+    $('#x-r').onchange=e=>{$('#x-d').min=addD(t,e.target.value==='sick'?1:2);};return;}
+  if(k==='ot')return form(T('ot'),`<div class="field"><label for="x-d">${T('otDate')}</label><input id="x-d" type="date" value="${t}"></div><div class="field"><label for="x-h">${T('otHours')}</label><input id="x-h" type="number" inputmode="decimal" min="0.5" step="0.5"></div>${tx('x-t',T('reason'))}`,
+    ()=>{const d=$('#x-d').value,h=+$('#x-h').value;if(!d||!(h>0))return toast(T('fill'));return {type:'ot',data:{date:d,hours:h},text:$('#x-t').value.trim()};});
+  if(k==='problem')return form(T('problem'),`<div class="field"><label for="x-w">${T('where')}</label><input id="x-w"></div>${tx('x-t',T('problem'))}`,
+    ()=>{const t2=$('#x-t').value.trim();if(!t2)return toast(T('fill'));return {type:'problem',data:{where:$('#x-w').value.trim()},text:t2};});
+  return form(typeName(k),tx('x-t',typeName(k)),()=>{const t2=$('#x-t').value.trim();if(!t2)return toast(T('fill'));return {type:k,text:t2};});
+}
+function form(title,html,get){
+  $('#sheetRoot').innerHTML=`<div class="ov" id="ov"><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="h"><h2>${esc(title)}</h2><button class="btn" id="fx">${T('cancel')}</button></div>${html}<button class="btn p" id="fs">${T('send')}</button></div></div>`;
+  $('#fx').onclick=close;$('#ov').onclick=e=>{if(e.target.id==='ov')close();};
+  $('#fs').onclick=()=>{const d=get();if(d)sendReq(d,$('#fs'));};
+}
+function close(){$('#sheetRoot').innerHTML='';}
+async function sendReq(d,btn){if(btn)btn.disabled=true;try{const r=await call('req',d);if(!r.ok){if(btn)btn.disabled=false;return toast(errText(r.err));}close();toast('✅ '+T('sent'));await load();}catch(e){if(btn)btn.disabled=false;toast(T('offline'));}}
+
+/* ---------------- PAY ---------------- */
+function vPay(){
+  $('#main').innerHTML=`<h2>${T('payslips')}</h2>${(B.pays||[]).map((p,i)=>`<div class="card"><div class="kv"><h3>${fm(p.month)}</h3>${p.status?`<span class="chip ${/paid/i.test(p.status)?'ok':'ac'}">${esc(p.status)}</span>`:''}</div>
+    <div class="kv"><span>${T('basic')}</span><b>${money(p.basic)}</b></div><div class="kv"><span>${T('daysW')}</span><b>${p.days}</b></div>
+    ${p.deduction?`<div class="kv"><span>${T('deduction')}</span><b>− ${money(p.deduction)}</b></div>`:''}${p.advance?`<div class="kv"><span>${T('advance')}</span><b>− ${money(p.advance)}</b></div>`:''}${p.bonus?`<div class="kv"><span>${T('bonus')}</span><b>+ ${money(p.bonus)}</b></div>`:''}
+    <div class="kv" style="border-top:1px dashed var(--line);padding-top:8px"><span><b>${T('net')}</b></span><b style="font-size:1.2rem">${money(p.net)} AED</b></div>
+    ${p.reasons?`<details><summary class="sm"><b>${T('reasons')}</b></summary><div class="sm pre">${esc(p.reasons)}</div></details>`:''}
+    ${p.signed?`<span class="chip ok">✍️ ${T('signed')}</span>`:`<button class="btn p" data-sig="${i}">✍️ ${T('sign')}</button>`}</div>`).join('')||`<div class="card mu">${T('none')}</div>`}
+   <h2>${T('myAdv')}</h2><div class="card">${(B.advs||[]).sort((a,b)=>String(b.date).localeCompare(a.date)).map(a=>`<div class="it"><div><b>${money(a.amount)} AED</b><div class="mu sm">${fdl(a.date)}${a.reason?' · '+esc(a.reason):''}</div></div><div class="sm mu">${T('deducted')} ${fm(a.from)}${+a.months>1?' · '+a.months+' '+T('months'):''}</div></div>`).join('')||`<div class="mu">${T('none')}</div>`}</div>`;
+  document.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>signPay(B.pays[+b.dataset.sig]));
+}
+function signPay(p){
+  $('#sheetRoot').innerHTML=`<div class="ov" id="ov"><div class="sheet"><div class="h"><h2>${T('sign')} · ${fm(p.month)}</h2><button class="btn" id="fx">${T('cancel')}</button></div>
+   <div class="kv"><span>${T('net')}</span><b>${money(p.net)} AED</b></div><div class="mu sm">${T('signHere')}</div><canvas class="sig" id="cv"></canvas>
+   <div class="row"><button class="btn" id="cl">${T('clear')}</button><button class="btn p" id="sv">${T('save')}</button></div></div></div>`;
+  $('#fx').onclick=close;const cv=$('#cv'),r=cv.getBoundingClientRect(),K=2;cv.width=r.width*K;cv.height=r.height*K;const x=cv.getContext('2d');x.scale(K,K);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#111';
+  let dn=false,used=false;const pt=e=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];};
+  cv.onpointerdown=e=>{dn=true;used=true;cv.setPointerCapture(e.pointerId);const [a,b]=pt(e);x.beginPath();x.moveTo(a,b);};
+  cv.onpointermove=e=>{if(!dn)return;const [a,b]=pt(e);x.lineTo(a,b);x.stroke();};cv.onpointerup=()=>dn=false;
+  $('#cl').onclick=()=>{x.clearRect(0,0,cv.width,cv.height);used=false;};
+  $('#sv').onclick=async()=>{if(!used)return toast(T('signHere'));const o=document.createElement('canvas');o.width=360;o.height=120;const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,360,120);ox.drawImage(cv,0,0,360,120);
+    const b=$('#sv');b.disabled=true;try{const res=await call('paysign',{month:p.month,img:o.toDataURL('image/png')});if(!res.ok)throw 0;close();toast('✅ '+T('signed'));await load();}catch(e){b.disabled=false;toast(T('offline'));}};
+}
+
+/* ---------------- ME ---------------- */
+function leaveTxt(){const l=B.leave||{};if(!l.known)return `<div class="mu sm">${T('leaveUnknown')}</div>`;if(l.months<6)return `<div class="mu sm">${T('leaveNotYet')}</div>`;
+  return `<div class="kv"><span>${T('leaveBal')}</span><b>${l.left} ${T('leaveLeft')}</b></div><div class="mu sm">${l.used} ${T('leaveUsed')} · ${T('estimate')}</div>`;}
+function vMe(){const m=B.me;const mo=B.today.slice(0,7);const A=(B.att||[]).filter(a=>String(a.date).slice(0,7)===mo);
+  const worked=A.filter(a=>a.hrs>0).length,hrs=Math.round(A.reduce((s,a)=>s+(+a.hrs||0),0)*10)/10,lates=A.filter(a=>a.late>0),abs=A.filter(a=>/absent/i.test(a.status||''));
+  $('#main').innerHTML=`<div class="card"><h3>${T('info')}</h3><div class="kv"><span>${T('position')}</span><b>${esc(m.position)}</b></div><div class="kv"><span>${T('site')}</span><b>${esc(m.site)}</b></div>${m.joinDate?`<div class="kv"><span>${T('joined')}</span><b>${fdl(m.joinDate)}</b></div>`:''}${m.visa?`<div class="kv"><span>${T('visa')}</span><b>${esc(m.visa)}</b></div>`:''}</div>
+   <div class="card"><h3>🌴 ${T('leaveBal')}</h3>${leaveTxt()}</div>
+   <div class="card"><h3>📄 ${T('docs')}</h3>${(B.docs||[]).map(d=>`<div class="it"><b>${esc(d.type)}</b><span class="chip ${d.expiry&&d.expiry<B.today?'bad':d.expiry&&d.expiry<=addD(B.today,30)?'warn':'ok'}">${d.expiry?fdl(d.expiry):'–'}</span></div>`).join('')||`<div class="mu">${T('none')}</div>`}</div>
+   <div class="card"><h3>⏱️ ${T('att')} · ${T('thisMonth')}</h3><div class="kv"><span>${T('worked')}</span><b>${worked}</b></div><div class="kv"><span>${T('hours')}</span><b>${hrs}</b></div>
+    <div class="kv"><span>${T('lates')}</span><b>${lates.length}</b></div>${lates.length?`<div class="mu sm">${lates.map(l=>fd(l.date)+' ('+l.late+' min)').join(' · ')}</div>`:''}
+    <div class="kv"><span>${T('absences')}</span><b>${abs.length}</b></div>${abs.length?`<div class="mu sm">${abs.map(a=>fd(a.date)).join(' · ')}</div>`:''}</div>
+   <div class="card"><h3>${T('language')}</h3>${langPicker()}</div>
+   <button class="btn no" id="lo">${T('logout')}</button>`;
+  wireLang(()=>{start();});
+  $('#lo').onclick=()=>{ls.del('pin');PIN='';B=null;pinScreen();};
+}
+
+/* ---------------- go ---------------- */
+if(!ls.get('t')||!ls.get('u'))noLink();else if(!PIN)pinScreen();else load();
+</script>
+</body>
+</html>

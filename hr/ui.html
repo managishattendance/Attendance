@@ -244,7 +244,7 @@ function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if
 const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
-let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],case:[],rsig:[],settings:{...DEFAULT_SETTINGS}};
+let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
 let ATT_STAFF=[], OWNER='', SS_URL='';
 let TAB='home';
 let MONTH=defaultMonth();
@@ -280,13 +280,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
-  const n=alerts().length;
-  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('');
+  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new').length;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -1401,6 +1401,89 @@ async function siteSeed(){
   D.settings.siteSeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}
   if(ch.length){toast(ch.length+' sites updated');try{render();}catch(e){}}
 }
+/* ================= REQUESTS from the Managish Staff app ================= */
+const STAFF_APP='https://managishattendance.github.io/Attendance/staff/';
+const RQ_T={sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
+const RQ_ST={new:['New','warn'],colleague:['Waiting for colleague',''],approved:['Approved','ok'],rejected:['Rejected','bad'],declined:['Colleague declined','bad']};
+const LANG_N={ar:'Arabic',tl:'Tagalog',en:'English'};
+let RQ_F='new';
+async function reloadReqs(){try{const L=JSON.parse(await api('hrReqs'));D.req=L.filter(x=>x.kind==='req').map(x=>x.data);D.leave=L.filter(x=>x.kind==='leave').map(x=>x.data);}catch(e){if(!/not found|is not defined|hrReqs/i.test(String(e.message||e)))toast('Could not load requests: '+(e.message||e));return false;}renderTabs();return true;}
+function rqSum(r){const d=r.data||{};
+  if(r.type==='adv')return money(d.amount)+' AED';if(r.type==='leave')return `${fmtDL(d.from)} → ${fmtDL(d.to)} · ${d.days} day(s) · ${({annual:'Annual',unpaid:'Unpaid',emergency:'Emergency'})[d.kind]||d.kind}`;
+  if(r.type==='swap')return `${fmtDL(d.date)} → ${esc(d.withName)}${d.withDate?' (works for them '+fmtD(d.withDate)+')':''} · ${d.reason==='sick'?'Sick':'Other reason'}${d.colleagueOk?' · colleague accepted':''}`;
+  if(r.type==='ot')return `${fmtDL(d.date)} · ${d.hours} h`;if(r.type==='sched')return `Schedule from ${fmtDL(d.from)} · ${d.ok?'Approved':'<b>Not OK</b>'}`;if(r.type==='problem'&&d.where)return esc(d.where);return '';}
+async function vReqs(){
+  $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
+  const ok=await reloadReqs();
+  const L=(D.req||[]).slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
+  const show=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
+  const nNew=L.filter(r=>r.status==='new').length;
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">From the Managish Staff app</div><h2>Requests</h2></div><div class="row-btns"><button class="btn" id="rqRf">🔄 Refresh</button><button class="btn primary" id="rqQr">📱 Staff app & QR codes</button></div></div>
+   ${ok?'':'<div class="notice bad">The Staff app needs the new server code (file <b>Staff</b>) pasted once in Apps Script. Tap <b>📱 Staff app & QR codes</b> for the steps.</div>'}
+   <div class="row-btns"><button class="btn sm ${RQ_F==='new'?'primary':''}" data-f="new">To do (${nNew})</button><button class="btn sm ${RQ_F==='all'?'primary':''}" data-f="all">All (${L.length})</button></div>
+   <div class="list">${show.map(r=>{const t=RQ_T[r.type]||['',''];const st=RQ_ST[r.status]||[r.status,''];const txt=r.textEn||r.text||'';return `<button class="item" data-rq="${esc(r.id)}"><div style="min-width:0"><div class="t">${t[0]} ${esc(r.name||nameOf(r.sid))} · ${t[1]}${r.urgent?' <span class="chip bad">URGENT</span>':''}</div><div class="s">${rqSum(r)}${txt?(rqSum(r)?' · ':'')+esc(txt.slice(0,110)):''}</div><div class="s">${new Date(r.created).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><span class="chip ${st[1]}">${st[0]}</span></div></button>`;}).join('')||'<div class="empty">No requests to do. 👍</div>'}</div>`;
+  $('#rqRf').onclick=()=>vReqs();$('#rqQr').onclick=()=>openStaffApp();
+  $('#main').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{RQ_F=b.dataset.f;vReqs();});
+  $('#main').querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>openReq(b.dataset.rq));
+}
+function openReq(id){
+  const r=D.req.find(x=>x.id===id);if(!r)return;const t=RQ_T[r.type]||['',r.type];const st=RQ_ST[r.status]||[r.status,''];const s=staffBy(r.sid);
+  const done=r.status==='approved'||r.status==='rejected'||r.status==='declined';
+  const effect={adv:'Approve = the advance is added in Advances (deducted from this month salary – you can change it there).',leave:'Approve = the leave is saved and taken off the leave balance in the app.',swap:'Approve = the swap is accepted. Change the two schedules in the Schedule tab.',sched:'',ot:'Approve = extra hours accepted. Add them in Payroll if they are not in the attendance.'}[r.type]||'';
+  sheet(t[0]+' '+t[1],`
+   <div class="kv"><span><b>${esc(r.name||nameOf(r.sid))}</b> · ${esc(r.dept||s?.dept||'')} · ${esc(r.site||s?.site||'')}</span><span class="chip ${st[1]}">${st[0]}</span></div>
+   <div class="small muted">Sent ${new Date(r.created).toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}${r.urgent?' · <b style="color:var(--sumac)">URGENT</b>':''}</div>
+   ${rqSum(r)?`<div class="block">${rqSum(r)}</div>`:''}
+   ${r.text?`<div class="block"><div>${esc(r.textEn||r.text)}</div>${r.textEn&&r.textEn!==r.text?`<div class="small muted">Original (${LANG_N[r.lang]||r.lang}): ${esc(r.text)}</div>`:''}</div>`:''}
+   ${r.type==='swap'&&r.status==='colleague'?'<div class="notice">Waiting for the colleague to accept in the app.</div>':''}
+   ${r.type==='leave'&&s?`<div class="small muted">${esc(s.name)}: joined ${s.joinDate?fmtDL(s.joinDate):'– (add the join date in Staff)'}</div>`:''}
+   ${done?`${r.note?`<div class="block"><b>Your note:</b> ${esc(r.note)}</div>`:''}<div class="small muted">Decided ${r.decidedAt?fmtDL(r.decidedAt.slice(0,10)):''}</div>`
+   :`<div class="field"><label for="rqN">Note to ${esc(r.name||'the staff')} (optional)${r.lang&&r.lang!=='en'?' – it is translated to '+LANG_N[r.lang]+' for them':''}</label><textarea id="rqN" placeholder="Write a note if you want"></textarea></div>${effect?`<div class="small muted">${effect}</div>`:''}`}`,
+   done?`<button class="btn" id="rqRe">Reopen</button>`:(r.status==='colleague'?'':`<button class="btn danger" id="rqNo">✕ Reject</button><button class="btn primary" id="rqOk">✓ Approve</button>`));
+  const decide=async ok=>{const b=$(ok?'#rqOk':'#rqNo');b.disabled=true;b.textContent='Saving…';
+    const note=($('#rqN')?.value||'').trim();r.note=note;r.noteLocal='';
+    if(note&&r.lang&&r.lang!=='en'){try{r.noteLocal=await api('hrTranslate',note,r.lang);}catch(e){}}
+    r.status=ok?'approved':'rejected';r.decidedAt=new Date().toISOString();const ch=[{kind:'req',id:r.id,data:r}];
+    if(ok&&r.type==='adv'&&!r.advId){const a={id:uid(),sid:r.sid,amount:r2(r.data.amount),date:today(),reason:(r.textEn||r.text||'Requested in the Staff app').slice(0,120),from:today().slice(0,7),months:1,fromReq:r.id};D.adv.push(a);r.advId=a.id;ch.push({kind:'adv',id:a.id,data:a});}
+    if(ok&&r.type==='leave'&&!r.leaveId){const l={id:uid(),sid:r.sid,from:r.data.from,to:r.data.to,days:r.data.days,kind:r.data.kind,fromReq:r.id};D.leave.push(l);r.leaveId=l.id;ch.push({kind:'leave',id:l.id,data:l});}
+    try{await api('hrSaveMany',JSON.stringify(ch));toast(ok?'Approved – '+(r.name||'')+' sees it in the app':'Rejected – '+(r.name||'')+' sees it in the app');closeSheet();vReqs();}catch(e){b.disabled=false;toast('Error: '+(e.message||e));}};
+  const ok=$('#rqOk');if(ok)ok.onclick=()=>decide(true);const no=$('#rqNo');if(no)no.onclick=()=>decide(false);
+  const re=$('#rqRe');if(re)re.onclick=async()=>{r.status='new';await api('hrSave','req',r.id,JSON.stringify(r));closeSheet();vReqs();};
+}
+/* staff app: links, PINs and QR codes */
+function loadQrLib(){return new Promise((res,rej)=>{if(window.qrcode)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('QR library not reachable'));document.head.appendChild(sc);});}
+function qrImg(text,cell){const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(cell||5,8);}
+const rnd=(n,abc)=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>abc[x%abc.length]).join('');};
+async function openStaffApp(){
+  sheet('Managish Staff app','<div class="loading" style="min-height:18vh">Checking…</div>');
+  let info={url:'',ok:false};let srv=true;try{info=JSON.parse(await api('hrStaffAppInfo'));}catch(e){srv=false;}
+  if(!srv){sheet('Managish Staff app – one-time setup',`<div class="notice">To switch the Staff app on, paste the new code once (only this time):</div>
+    <ol class="steps"><li>Open <a href="https://managishattendance.github.io/Attendance/hr/code.html?f=staff" target="_blank" rel="noopener"><b>the code page</b></a> and tap <b>Copy</b>.</li>
+    <li>In Apps Script tap <b>+</b> › <b>Script</b>, name it <b>Staff</b>, delete what is inside, paste, then <b>Save</b>.</li>
+    <li><b>Deploy › Manage deployments</b>: edit <b>Managish HR</b> › Version: <b>New version</b> › Deploy. Then do the same for the attendance deployment (<b>Untitled</b>, “Anyone”).</li>
+    <li>Reopen Managish HR and come back here.</li></ol>`);return;}
+  const act=D.staff.filter(s=>s.active!==false&&!s.lastDay).sort((a,b)=>a.name.localeCompare(b.name));
+  const ch=[];for(const s of act){if(!s.appToken){s.appToken=rnd(20,'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789');ch.push(s);}if(!s.appPin){s.appPin=rnd(4,'0123456789');if(!ch.includes(s))ch.push(s);}}
+  if(ch.length){try{await api('hrSaveMany',JSON.stringify(ch.map(x=>({kind:'staff',id:x.id,data:x}))));}catch(e){toast('Could not save the codes: '+(e.message||e));}}
+  const link=s=>STAFF_APP+'#u='+encodeURIComponent(info.url)+'&t='+s.appToken;
+  if(!info.url){sheet('Managish Staff app',`<div class="notice bad">The address of the attendance server is not known yet. It is filled by itself a few minutes after the attendance tablet is switched on (with the new code). You can also paste it here once: Apps Script › Deploy › Manage deployments › <b>Untitled</b> › copy the <b>Web app URL</b>.</div>
+    <div class="field"><label for="auU">Attendance Web app URL</label><input id="auU" placeholder="https://script.google.com/macros/s/…/exec"></div>`,`<button class="btn primary" id="auS">Save</button>`);
+    $('#auS').onclick=async()=>{const u=$('#auU').value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(u))return toast('Paste the Web app URL ending with /exec');try{await api('hrSetAttUrl',u);openStaffApp();}catch(e){toast('Error: '+(e.message||e));}};return;}
+  try{await loadQrLib();}catch(e){}
+  const card=s=>`<div class="block" style="break-inside:avoid"><div class="kv"><b>${esc(s.name)}</b><span class="chip on">PIN ${esc(s.appPin)}</span></div>
+    ${window.qrcode?`<img alt="QR code for ${esc(s.name)}" src="${qrImg(link(s),4)}" style="width:170px;height:170px;align-self:center;image-rendering:pixelated">`:''}
+    <div class="row-btns">${s.phone?`<a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(s.phone,'Hello '+s.name+', this is your Managish Staff app. Open the link, then enter your PIN: '+s.appPin+'\n'+link(s))}">WhatsApp</a>`:''}<button class="btn sm" data-cp="${esc(s.id)}">Copy link</button><button class="btn sm" data-nw="${esc(s.id)}">New code</button></div></div>`;
+  sheet('Managish Staff app',`${info.ok?'<div class="notice ok">The Staff app is connected. ✓</div>':'<div class="notice bad">The attendance server does not answer the Staff app yet: make sure the attendance deployment (<b>Untitled</b>) is on the <b>new version</b> (Deploy › Manage deployments).</div>'}
+    <div class="small muted">Each person scans <b>their own</b> QR code, then types their PIN. Do not share one person's QR code with another. “New code” makes the old QR code stop working (e.g. lost phone).</div>
+    <button class="btn" id="qrPdf">🖨️ Save all QR codes as PDF (to print)</button>
+    <div class="grid2">${act.map(card).join('')}</div>`);
+  $('.sheet-b').querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const s=staffBy(b.dataset.cp);try{await navigator.clipboard.writeText(link(s));toast('Link copied – PIN '+s.appPin);}catch(e){prompt('Copy the link',link(s));}});
+  $('.sheet-b').querySelectorAll('[data-nw]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again: old QR stops';return;}const s=staffBy(b.dataset.nw);s.appToken='';s.appPin='';await save('staff',s);openStaffApp();});
+  $('#qrPdf').onclick=async()=>{if(!window.qrcode)return toast('QR codes could not load – check the internet');const b=$('#qrPdf');b.disabled=true;b.textContent='Making the PDF…';
+    const html=`\x3Chtml>\x3Chead>\x3Cmeta charset="utf-8">\x3Cstyle>body{font-family:Arial,sans-serif}table{width:100%;border-collapse:collapse}td{width:33%;text-align:center;padding:14px 6px;border:1px dashed #bbb;vertical-align:top}b{font-size:15px}.p{font-size:20px;font-weight:bold;letter-spacing:4px;color:#b7674c}\x3C/style>\x3C/head>\x3Cbody>\x3Ch2 style="color:#b7674c;margin:0 0 4px">Managish Staff app\x3C/h2>\x3Cdiv style="color:#666;font-size:12px;margin-bottom:10px">Scan your own QR code with the phone camera, then enter your PIN. Keep your PIN private.\x3C/div>\x3Ctable>${act.reduce((rows,s,i)=>{if(i%3===0)rows.push([]);rows[rows.length-1].push(s);return rows;},[]).map(r=>'\x3Ctr>'+r.map(s=>`\x3Ctd>\x3Cb>${esc(s.name)}\x3C/b>\x3Cbr>\x3Cimg src="${qrImg(link(s),4)}" width="150" height="150">\x3Cbr>PIN \x3Cspan class="p">${esc(s.appPin)}\x3C/span>\x3C/td>`).join('')+'\x3C/tr>').join('')}\x3C/table>\x3C/body>\x3C/html>`;
+    try{const url=await savePdf(html,'Managish Staff app - QR codes','Staff app',today().slice(0,7));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open the PDF</a>`;}catch(e){b.disabled=false;b.textContent='🖨️ Save all QR codes as PDF (to print)';toast('Error: '+(e.message||e));}};
+}
+
 /* ================= PUBLIC HOLIDAYS (UAE) ================= */
 const HOL_SEED=[['2026-12-02','Eid Al Etihad (National Day)',0],['2026-12-03','Eid Al Etihad (National Day)',0],['2027-01-01',"New Year's Day",0],
  ['2027-03-09','Eid Al Fitr',1],['2027-03-10','Eid Al Fitr',1],['2027-03-11','Eid Al Fitr',1],['2027-05-15','Arafah Day',1],['2027-05-16','Eid Al Adha',1],['2027-05-17','Eid Al Adha',1],['2027-05-18','Eid Al Adha',1],

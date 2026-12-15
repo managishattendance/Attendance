@@ -1376,7 +1376,7 @@ async function pullSched(){
   if(!S.settings.sheetUrl||!navigator.onLine||pullSched.busy)return;pullSched.busy=true;
   try{
     const since=+lsGet('schedSince')||0;
-    const r=await fetch(S.settings.sheetUrl+(S.settings.sheetUrl.includes('?')?'&':'?')+'a=sched&since='+since,{cache:'no-store'});
+    const r=await fetch(S.settings.sheetUrl+(S.settings.sheetUrl.includes('?')?'&':'?')+'a=sched&since='+since+'&u='+encodeURIComponent(S.settings.sheetUrl),{cache:'no-store'});
     if(!r.ok)return;const j=await r.json();let max=since,ch=0;if(j.holidays)setHols(j.holidays);
     for(const it of (j.items||[])){max=Math.max(max,+it.at||0);const st=S.staff.find(x=>x.id===it.att);const e=it.entry;if(!st||!e||!e.from||!e.days)continue;
       const days={};for(const k in e.days){const d={...e.days[k]};delete d.free;days[k]=d;}
