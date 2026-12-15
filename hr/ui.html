@@ -1454,6 +1454,20 @@ function openReq(id){
 function loadQrLib(){return new Promise((res,rej)=>{if(window.qrcode)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('QR library not reachable'));document.head.appendChild(sc);});}
 function qrImg(text,cell){const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(cell||5,8);}
 const rnd=(n,abc)=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>abc[x%abc.length]).join('');};
+/* one card as a picture (to send by WhatsApp) */
+function qrCardFile(s,url){return new Promise((res,rej)=>{
+  const W=720,H=1000,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const img=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
+  Promise.all([img(LOGO),img(qrImg(url,10))]).then(([lg,qr])=>{
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#F4E08A';const r=40;x.beginPath();x.moveTo(r,0);x.arcTo(W,0,W,H,r);x.arcTo(W,H,0,H,r);x.arcTo(0,H,0,0,r);x.arcTo(0,0,W,0,r);x.fill();
+    x.fillStyle='#4A3B2A';x.textAlign='center';
+    if(lg){const h=120,w=lg.width*h/lg.height;x.drawImage(lg,(W-w)/2,50,w,h);}
+    x.font='bold 34px Arial';x.fillText('Staff app · Schedule. Requests. Payslips.',W/2,225);
+    if(qr){const q=440;x.fillStyle='#fff';x.fillRect((W-q)/2-20,260,q+40,q+40);x.imageSmoothingEnabled=false;x.drawImage(qr,(W-q)/2,280,q,q);}
+    x.fillStyle='#4A3B2A';x.font='bold 52px Arial';x.fillText(s.name,W/2,820);
+    x.font='bold 40px Arial';x.fillText('PIN: '+s.appPin,W/2,880);
+    x.font='26px Arial';x.fillText('Scan with your phone camera, then enter your PIN',W/2,940);
+    c.toBlob(b=>b?res(new File([b],'Managish Staff - '+s.name.replace(/[^\w ]/g,'')+'.png',{type:'image/png'})):rej(new Error('image')),'image/png');});});}
 async function openStaffApp(){
   sheet('Managish Staff app','<div class="loading" style="min-height:18vh">Checking…</div>');
   let info={url:'',ok:false};let srv=true;try{info=JSON.parse(await api('hrStaffAppInfo'));}catch(e){srv=false;}
@@ -1474,11 +1488,16 @@ async function openStaffApp(){
   try{await loadQrLib();}catch(e){}
   const card=s=>`<div class="block" style="break-inside:avoid"><div class="kv"><b>${esc(s.name)}</b><span class="chip on">PIN ${esc(s.appPin)}</span></div>
     ${window.qrcode?`<img alt="QR code for ${esc(s.name)}" src="${qrImg(link(s),4)}" style="width:170px;height:170px;align-self:center;image-rendering:pixelated">`:''}
-    <div class="row-btns"><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(s.phone||'',msgFor(s))}">WhatsApp</a><a class="btn sm" target="_blank" rel="noopener" href="mailto:${esc(s.email||'')}?subject=${encodeURIComponent('Your Managish Staff app')}&body=${encodeURIComponent(msgFor(s))}">✉️ Email</a><button class="btn sm" data-cp="${esc(s.id)}">Copy link</button><button class="btn sm" data-nw="${esc(s.id)}">New code</button></div></div>`;
+    <div class="row-btns"><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(s.phone||'',msgFor(s))}">WhatsApp</a><a class="btn sm" target="_blank" rel="noopener" href="mailto:${esc(s.email||'')}?subject=${encodeURIComponent('Your Managish Staff app')}&body=${encodeURIComponent(msgFor(s))}">✉️ Email</a><button class="btn primary sm" data-img="${esc(s.id)}">🖼️ Image</button><button class="btn sm" data-cp="${esc(s.id)}">Copy link</button><button class="btn sm" data-nw="${esc(s.id)}">New code</button></div></div>`;
   sheet('Managish Staff app',`${info.ok?'<div class="notice ok">The Staff app is connected. ✓</div>':'<div class="notice bad">The attendance server does not answer the Staff app yet: make sure the attendance deployment (<b>Untitled</b>) is on the <b>new version</b> (Deploy › Manage deployments).</div>'}
     <div class="small muted">Each person scans <b>their own</b> QR code, then types their PIN. Do not share one person's QR code with another. “New code” makes the old QR code stop working (e.g. lost phone).</div>
     <button class="btn" id="qrPdf">🖨️ Print the QR cards (PDF)</button>
     <div class="grid2">${act.map(card).join('')}</div>`);
+  $('.sheet-b').querySelectorAll('[data-img]').forEach(b=>b.onclick=async()=>{const s=staffBy(b.dataset.img);if(!window.qrcode)return toast('QR codes could not load – check the internet');
+    b.disabled=true;try{const f=await qrCardFile(s,link(s));let done=false;
+      try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:msgFor(s)});done=true;}}catch(e){if(e&&e.name==='AbortError')done=true;}
+      if(!done){const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Image saved – send it from Photos / Files');}}
+    catch(e){toast('Error: '+(e.message||e));}b.disabled=false;});
   $('.sheet-b').querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const s=staffBy(b.dataset.cp);try{await navigator.clipboard.writeText(link(s));toast('Link copied – PIN '+s.appPin);}catch(e){prompt('Copy the link',link(s));}});
   $('.sheet-b').querySelectorAll('[data-nw]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again: old QR stops';return;}const s=staffBy(b.dataset.nw);s.appToken='';s.appPin='';await save('staff',s);openStaffApp();});
   $('#qrPdf').onclick=async()=>{if(!window.qrcode)return toast('QR codes could not load – check the internet');const b=$('#qrPdf');b.disabled=true;b.textContent='Making the PDF…';
