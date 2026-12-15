@@ -76,7 +76,7 @@ function stApi_(p) {
 /* everything the person sees in the app */
 function stBundle_(me, all) {
   var t = stToday_(), lang = me.appLang || &#x27;en&#x27;;
-  var settings = {}, staff = {}, reqs = [], swapsForMe = [], docs = [], advs = [], pays = [], leaves = [];
+  var settings = {}, staff = {}, reqs = [], swapsForMe = [], docs = [], advs = [], pays = [], leaves = [], extra = [];
   all.forEach(function (it) {
     var d = it.data;
     if (it.kind === &#x27;settings&#x27; &amp;&amp; it.id === &#x27;main&#x27;) settings = d;
@@ -87,6 +87,8 @@ function stBundle_(me, all) {
     if (it.kind === &#x27;adv&#x27; &amp;&amp; d.sid === me.id) advs.push({ amount: d.amount, date: d.date, from: d.from, months: d.months, reason: d.reason || &#x27;&#x27; });
     if (it.kind === &#x27;leave&#x27; &amp;&amp; d.sid === me.id) leaves.push(d);
     if (it.kind === &#x27;pay&#x27; &amp;&amp; d.sid === me.id &amp;&amp; (d.rptBase || d.snap)) pays.push(stPayView_(d));
+    /* extra things Managish HR shares with the staff later (announcements, rules...): records with a &quot;share&quot; field */
+    if (d &amp;&amp; d.share &amp;&amp; (d.share === &#x27;all&#x27; || d.share === me.id || (d.share === &#x27;dept:&#x27; + (me.dept || &#x27;&#x27;)) || (d.share === &#x27;site:&#x27; + (me.site || &#x27;&#x27;)))) extra.push({ kind: it.kind, id: it.id, data: d });
   });
   /* schedule and colleagues from the attendance Staff sheet */
   var sched = [], cols = [];
@@ -120,7 +122,7 @@ function stBundle_(me, all) {
     reqs: reqs.slice(0, 60).map(function (r) { return stReqView_(r, lang); }),
     swapsForMe: swapsForMe.map(function (r) { return stReqView_(r, lang); }),
     advs: advs, pays: pays.slice(0, 6), att: att,
-    company: settings.company || &#x27;Managish Restaurant&#x27;
+    company: settings.company || &#x27;Managish Restaurant&#x27;, extra: extra, appCfg: settings.staffApp || {}
   };
 }
 
@@ -161,10 +163,11 @@ var ST_TYPES = { sched: 1, swap: 1, adv: 1, leave: 1, ot: 1, msg: 1, problem: 1,
 
 function stNewReq_(me, d, all) {
   var type = String(d.type || &#x27;&#x27;);
-  if (!ST_TYPES[type]) return { ok: false, err: &#x27;type&#x27; };
+  if (!/^[a-z][a-z0-9]{1,15}$/.test(type)) return { ok: false, err: &#x27;type&#x27; };
   var t = stToday_(), r = { id: stUid_(), sid: me.id, name: me.name, dept: me.dept || &#x27;&#x27;, site: me.site || &#x27;&#x27;, type: type, status: &#x27;new&#x27;,
     created: new Date().toISOString(), lang: me.appLang || &#x27;en&#x27;, text: String(d.text || &#x27;&#x27;).slice(0, 2000), data: {} };
   var x = d.data || {};
+  if (!ST_TYPES[type]) { var raw = JSON.stringify(x); if (raw.length &gt; 6000) return { ok: false, err: &#x27;size&#x27; }; r.data = JSON.parse(raw); if (d.urgent) r.urgent = true; }
   if (type === &#x27;sched&#x27;) { r.data = { from: String(x.from || &#x27;&#x27;), ok: !!x.ok }; if (x.ok &amp;&amp; !r.text) r.status = &#x27;approved&#x27;; }
   if (type === &#x27;adv&#x27;) { var a = +x.amount; if (!(a &gt; 0)) return { ok: false, err: &#x27;amount&#x27; }; r.data = { amount: Math.round(a * 100) / 100 }; }
   if (type === &#x27;leave&#x27;) {
