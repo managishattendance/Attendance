@@ -348,10 +348,11 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const capCut=(st.capApply!==false&&cap>0&&disc>cap)?r2(disc-cap):0; /* UAE Labour Law: disciplinary deductions max 5 days per month */
-  const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt-capCut);
+  const alwDed=alwDedFor(p.sid,p.month);const alwDedAmt=r2(alwDed.reduce((a,x)=>a+(+x.amount||0),0));
+  const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt+alwDedAmt-capCut);
   const net=r2(gross-dedTotal);
   const legalOt=r2(fullBasic/30/8*1.25);
-  return {basic,fullBasic,joinDays,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,hols,holWorked,holDec,holAbs,holPay,holPending,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,capCut,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {alwDed,alwDedAmt,basic,fullBasic,joinDays,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,hols,holWorked,holDec,holAbs,holPay,holPending,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,capCut,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -458,7 +459,7 @@ function payrollReportRows(items){
     const exc=(p.abs||[]).filter(a=>!a.deduct);
     const actual=Math.max(0,div-nonWork-exc.length);
     const netBefore=r2(c.basic);
-    const dedParts=[c.absAmt,c.lateAmt,...p.deds.map(d=>+d.amount||0),-c.capCut].map(r2).filter(x=>x!==0);
+    const dedParts=[c.absAmt,c.lateAmt,...p.deds.map(d=>+d.amount||0),...(c.alwDed||[]).map(a=>+a.amount||0),-c.capCut].map(r2).filter(x=>x!==0);
     const bonusParts=[c.extraPay,...c.holWorked.map(h=>(c.holDec[h.date]||{}).mode==='pay'?(+c.holDec[h.date].amount||0):0),...p.adds.map(a=>+a.amount||0)].map(r2).filter(x=>x>0);
     const ded=r2(dedParts.reduce((a,x)=>a+x,0));const bonus=r2(bonusParts.reduce((a,x)=>a+x,0));
     const pp=payParts(p,c);const paid=p.payMode?pp.paid:(p.status==='final'?c.net:0);
@@ -473,6 +474,7 @@ function payrollReportRows(items){
     if(c.lateAmt>0)R.push(`${c.lates.map(l=>dd(l.date)).join(', ')} – Late`);
     for(const d of p.deds){const n=clean(String(d.name||'').replace(/\s*\([^)]*\)\s*$/,''));const l=lv(d);R.push(`${d.date?dd(d.date)+' – ':''}${n}${l?' = '+l:''}${d.note?' ('+clean(d.note)+')':''}`);}
     for(const l of c.adv)R.push(clean(l.label)||'Advance');
+    for(const a of (c.alwDed||[]))R.push(`${a.date?dd(a.date)+' – ':''}${clean(a.type)} given, deducted from salary${a.note?' ('+clean(a.note)+')':''}`);
     if(c.extraH>0)R.push(`Extra hours: ${c.extraH} h`);
     for(const h of c.holWorked){const d=c.holDec[h.date]||{};const w=`${dd(h.date)} – Worked public holiday (${h.name})`;
       R.push(d.mode==='pay'?`${w}: paid`:d.mode==='dayoff'?`${w}: another day off${d.off?' on '+dd(d.off):''}`:d.mode==='absence'?`${w}: replaces the absence of ${d.abs?dd(d.abs):'?'}`:`${w}: decision pending`);}
@@ -682,6 +684,7 @@ function openPay(sid){
       ${c.lates.length?`<div class="small">${c.lates.map(l=>`${fmtD(l.date)} (${l.min} min)`).join(' · ')}</div>`:(c.lateDeds.length?'':'<div class="small muted">No late arrivals.</div>')}
       ${+S().lateAmount>0?`<label class="small"><input type="checkbox" id="lateApply" ${p.lateApply?'checked':''} ${dis}> Apply the rule: ${S().lateEvery} lates = ${money(S().lateAmount)} AED (${c.lateSets} times)</label><div class="kv total"><span>Lateness deduction</span><span class="num">− ${money(c.lateAmt)} AED</span></div>`:'<div class="small muted">Lateness rule not set (Settings).</div>'}</div>
     ${c.adv.length?`<div class="block"><div class="sec-h"><h3>Advances</h3><span class="num">− ${money(c.advAmt)} AED</span></div>${c.adv.map(l=>`<div class="line"><div style="min-width:0"><b>${esc(l.label)}</b></div><span class="num">− ${money(l.amount)}</span><span></span></div>`).join('')}<div class="small muted">Advances are added in Staff → the person → Advances.</div></div>`:''}
+    ${(c.alwDed||[]).length?`<div class="block"><div class="sec-h"><h3>Allowances deducted from salary</h3><span class="num">− ${money(c.alwDedAmt)} AED</span></div>${c.alwDed.map(x=>`<div class="line"><div style="min-width:0"><b>${esc(x.type)}</b><div class="small muted">Given ${fmtDL(x.date)}${x.note?' · '+esc(x.note):''} · change it in Allowances</div></div><span class="num">− ${money(x.amount)}</span><span></span></div>`).join('')}</div>`:''}
     <div class="block"><div class="sec-h"><h3>Deductions</h3><span class="num">− ${money(c.dedSum)} AED</span></div>
       ${p.deds.map((d,i)=>`<div class="line"><div style="min-width:0"><b>${esc(d.name)}</b><div class="small muted">${fmtDL(d.date)}${d.note?' · '+esc(d.note):''}</div></div><span class="num">− ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-dede="${i}">Edit</button><button class="btn ghost sm" data-dedx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No deductions.</div>'}
       ${!ro?`<div class="grid2"><div class="field"><label for="dType">Type</label><select id="dType"><optgroup label="Other deductions (Talabat, etc.)">${D.dtype.filter(t=>!t.reg).map(t=>`<option value="${t.id}">${esc(typeLabel(t))}</option>`).join('')}</optgroup><optgroup label="Company internal regulations">${D.dtype.filter(t=>t.reg).map(t=>`<option value="${t.id}">${esc(typeLabel(t))}</option>`).join('')}</optgroup></select></div>
@@ -875,6 +878,7 @@ function wireSharePdf(btnId,makeHtml,name,title){
 
 /* ================= ALLOWANCES (separate from salary) ================= */
 const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
+function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
 function alwFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.month===month);}
 function backFrom(sid){if(TAB==='adv'||TAB==='alw'){closeSheet();render();}else openStaff(sid);}
 function staffPick(id,sel){return `<div class="field"><label for="${id}">Staff</label><select id="${id}"><option value="">Choose…</option>${D.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>`;}
@@ -899,12 +903,16 @@ function openAlw(sid,id,presetType){
       <div class="field"><label for="w-date">Date given</label><input id="w-date" type="date" value="${esc(a.date)}"></div>
     </div>
     <div class="field"><label for="w-note">Note (optional)</label><input id="w-note" value="${esc(a.note)}"></div>
+    <div class="block"><label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="w-ded" ${a.deduct?'checked':''} style="width:22px;height:22px"> Deduct this amount from the salary</label>
+      <div class="field" id="w-dedF" ${a.deduct?'':'hidden'}><label for="w-dedM">Deduct from the salary of</label><input id="w-dedM" type="month" value="${esc(a.dedMonth||a.month)}"></div>
+      <div class="small muted">Ticked: the amount is given now, then taken back from the salary (it shows in the Deduction column of the payroll with the reason).</div></div>
     ${o&&o.sig?'<div class="notice">Already signed. Changing it will remove the signature.</div>':''}`,
     `${o?'<button class="btn danger" id="wDel">Delete</button>':''}<button class="btn primary" id="wSave">Save</button>`);
   $('#w-type').onchange=e=>{$('#w-ownF').hidden=e.target.value!=='Other allowance';};
+  $('#w-ded').onchange=e=>{$('#w-dedF').hidden=!e.target.checked;};
   $('#wSave').onclick=async()=>{const ws=$('#w-staff');if(ws)a.sid=ws.value;if(!a.sid)return toast('Choose the staff');const amt=+$('#w-amt').value;if(!(amt>0))return toast('Enter an amount');
     const ty=$('#w-type').value==='Other allowance'?($('#w-own').value.trim()||'Other allowance'):$('#w-type').value;
-    Object.assign(a,{type:ty,amount:r2(amt),month:$('#w-month').value||today().slice(0,7),date:$('#w-date').value||today(),note:$('#w-note').value.trim()});
+    Object.assign(a,{type:ty,amount:r2(amt),month:$('#w-month').value||today().slice(0,7),date:$('#w-date').value||today(),note:$('#w-note').value.trim(),deduct:$('#w-ded').checked});a.dedMonth=a.deduct?($('#w-dedM').value||a.month):'';
     if(o&&o.sig&&(o.type!==a.type||o.amount!==a.amount||o.month!==a.month||o.date!==a.date||o.note!==a.note||o.sid!==a.sid))delete a.sig;
     await save('alw',a);toast('Allowance saved');if(TAB==='alw')render();openAlwReceipt(a.id);};
   const d=$('#wDel');if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return;}await remove('alw',a.id);toast('Deleted');backFrom(a.sid);};
