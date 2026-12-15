@@ -1,1 +1,5 @@
-{"status": "on", "hr": "on"}
+{
+  "status": "on",
+  "hr": "on",
+  "staff": "on"
+}

@@ -297,8 +297,14 @@ function vMe(){const m=B.me;const mo=B.today.slice(0,7);const A=(B.att||[]).filt
   $('#lo').onclick=()=>{ls.del('pin');PIN='';B=null;pinScreen();};
 }
 
-/* ---------------- go ---------------- */
-if(!ls.get('t')||!ls.get('u'))noLink();else if(!PIN)pinScreen();else load();
+/* ---------------- go (remote switch: "staff" in control.json = on / pause / delete) ---------------- */
+async function go(){
+  let st='on';try{const r=await fetch('../control.json?t='+Date.now(),{cache:'no-store'});if(r.ok)st=String((await r.json()).staff||'on').toLowerCase();}catch(e){}
+  if(st==='delete'){try{Object.keys(localStorage).filter(k=>k.startsWith('ms_')).forEach(k=>localStorage.removeItem(k));}catch(e){}$('#nav').hidden=true;$('#main').innerHTML='<div class="card center">This app has been removed.</div>';return;}
+  if(st==='pause'){$('#nav').hidden=true;$('#main').innerHTML=`<div class="card center"><div style="font-size:2.5rem">⏸️</div>${T('paused')}</div>`;return;}
+  if(!ls.get('t')||!ls.get('u'))noLink();else if(!PIN)pinScreen();else load();
+}
+go();
 </script>
 </body>
 </html>
