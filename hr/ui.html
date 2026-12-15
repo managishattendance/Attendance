@@ -244,7 +244,7 @@ function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if
 const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
-let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
+let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],fine:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
 let ATT_STAFF=[], OWNER='', SS_URL='';
 let TAB='home';
 let MONTH=defaultMonth();
@@ -280,13 +280,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
   const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new').length;
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -348,11 +348,12 @@ function calc(p){
   const disc=r2(lateAmt+p.deds.filter(d=>D.dtype.find(t=>t.id===d.typeId)?.disc!==false).reduce((a,d)=>a+(+d.amount||0),0));
   const cap=r2(dayRate*5);
   const capCut=(st.capApply!==false&&cap>0&&disc>cap)?r2(disc-cap):0; /* UAE Labour Law: disciplinary deductions max 5 days per month */
+  const fines=fineLinesFor(p.sid,p.month);const fineAmt=r2(fines.reduce((a,x)=>a+x.amount,0));
   const alwDed=alwDedFor(p.sid,p.month);const alwDedAmt=r2(alwDed.reduce((a,x)=>a+(+x.amount||0),0));
-  const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt+alwDedAmt-capCut);
+  const dedTotal=r2(absAmt+lateAmt+dedSum+advAmt+alwDedAmt+fineAmt-capCut);
   const net=r2(gross-dedTotal);
   const legalOt=r2(fullBasic/30/8*1.25);
-  return {alwDed,alwDedAmt,basic,fullBasic,joinDays,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,hols,holWorked,holDec,holAbs,holPay,holPending,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,capCut,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
+  return {fines,fineAmt,alwDed,alwDedAmt,basic,fullBasic,joinDays,allow,longDays,dayRate:r2(dayRate),rows,wk,worked:r2(worked),daysWorked:daysWorked.size,extraAuto,extraH,rate,extraPay,hols,holWorked,holDec,holAbs,holPay,holPending,absDed,absAmt,lates,earlies,lateDeds,work,workH,tabDays,paidBrk,noBrk,lateSets,lateAmt,dedSum,adv,advAmt,addSum,gross,dedTotal,net,disc,cap,capCut,overCap:st.capWarn&&disc>cap,legalOt,rateLow:basic>0&&rate<legalOt};
 }
 function addMonth(ym,i){const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+i,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function advLinesFor(sid,month){const out=[];for(const a of D.adv.filter(a=>a.sid===sid)){const n=Math.max(1,+a.months||1),amt=+a.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(a.from||a.date.slice(0,7),i)!==month)continue;out.push({id:a.id,date:a.date,label:'Advance given on '+fmtDL(a.date)+(n>1?` (${i+1}/${n})`:'')+(a.reason?' – '+a.reason:''),amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
@@ -459,7 +460,7 @@ function payrollReportRows(items){
     const exc=(p.abs||[]).filter(a=>!a.deduct);
     const actual=Math.max(0,div-nonWork-exc.length);
     const netBefore=r2(c.basic);
-    const dedParts=[c.absAmt,c.lateAmt,...p.deds.map(d=>+d.amount||0),...(c.alwDed||[]).map(a=>+a.amount||0),-c.capCut].map(r2).filter(x=>x!==0);
+    const dedParts=[c.absAmt,c.lateAmt,...p.deds.map(d=>+d.amount||0),...(c.alwDed||[]).map(a=>+a.amount||0),...(c.fines||[]).map(f=>+f.amount||0),-c.capCut].map(r2).filter(x=>x!==0);
     const bonusParts=[c.extraPay,...c.holWorked.map(h=>(c.holDec[h.date]||{}).mode==='pay'?(+c.holDec[h.date].amount||0):0),...p.adds.map(a=>+a.amount||0)].map(r2).filter(x=>x>0);
     const ded=r2(dedParts.reduce((a,x)=>a+x,0));const bonus=r2(bonusParts.reduce((a,x)=>a+x,0));
     const pp=payParts(p,c);const paid=p.payMode?pp.paid:(p.status==='final'?c.net:0);
@@ -474,6 +475,7 @@ function payrollReportRows(items){
     if(c.lateAmt>0)R.push(`${c.lates.map(l=>dd(l.date)).join(', ')} – Late`);
     for(const d of p.deds){const n=clean(String(d.name||'').replace(/\s*\([^)]*\)\s*$/,''));const l=lv(d);R.push(`${d.date?dd(d.date)+' – ':''}${n}${l?' = '+l:''}${d.note?' ('+clean(d.note)+')':''}`);}
     for(const l of c.adv)R.push(clean(l.label)||'Advance');
+    for(const f of (c.fines||[]))R.push(`${f.date?dd(f.date)+' – ':''}Fine: ${clean(f.type)}${f.reason?' ('+clean(f.reason)+')':''}${f.part?' – part '+f.part:''}`);
     for(const a of (c.alwDed||[]))R.push(`${a.date?dd(a.date)+' – ':''}${clean(a.type)} given, deducted from salary${a.note?' ('+clean(a.note)+')':''}`);
     if(c.extraH>0)R.push(`Extra hours: ${c.extraH} h`);
     for(const h of c.holWorked){const d=c.holDec[h.date]||{};const w=`${dd(h.date)} – Worked public holiday (${h.name})`;
@@ -684,6 +686,7 @@ function openPay(sid){
       ${c.lates.length?`<div class="small">${c.lates.map(l=>`${fmtD(l.date)} (${l.min} min)`).join(' · ')}</div>`:(c.lateDeds.length?'':'<div class="small muted">No late arrivals.</div>')}
       ${+S().lateAmount>0?`<label class="small"><input type="checkbox" id="lateApply" ${p.lateApply?'checked':''} ${dis}> Apply the rule: ${S().lateEvery} lates = ${money(S().lateAmount)} AED (${c.lateSets} times)</label><div class="kv total"><span>Lateness deduction</span><span class="num">− ${money(c.lateAmt)} AED</span></div>`:'<div class="small muted">Lateness rule not set (Settings).</div>'}</div>
     ${c.adv.length?`<div class="block"><div class="sec-h"><h3>Advances</h3><span class="num">− ${money(c.advAmt)} AED</span></div>${c.adv.map(l=>`<div class="line"><div style="min-width:0"><b>${esc(l.label)}</b></div><span class="num">− ${money(l.amount)}</span><span></span></div>`).join('')}<div class="small muted">Advances are added in Staff → the person → Advances.</div></div>`:''}
+    ${(c.fines||[]).length?`<div class="block"><div class="sec-h"><h3>Fines (الغرامات)</h3><span class="num">− ${money(c.fineAmt)} AED</span></div>${c.fines.map(x=>`<div class="line"><div style="min-width:0"><b>${esc(x.type)}${x.part?' · '+x.part:''}</b><div class="small muted">${fmtDL(x.date)}${x.reason?' · '+esc(x.reason):''} · change it in Fines</div></div><span class="num">− ${money(x.amount)}</span><span></span></div>`).join('')}</div>`:''}
     ${(c.alwDed||[]).length?`<div class="block"><div class="sec-h"><h3>Allowances deducted from salary</h3><span class="num">− ${money(c.alwDedAmt)} AED</span></div>${c.alwDed.map(x=>`<div class="line"><div style="min-width:0"><b>${esc(x.type)}</b><div class="small muted">Given ${fmtDL(x.date)}${x.note?' · '+esc(x.note):''} · change it in Allowances</div></div><span class="num">− ${money(x.amount)}</span><span></span></div>`).join('')}</div>`:''}
     <div class="block"><div class="sec-h"><h3>Deductions</h3><span class="num">− ${money(c.dedSum)} AED</span></div>
       ${p.deds.map((d,i)=>`<div class="line"><div style="min-width:0"><b>${esc(d.name)}</b><div class="small muted">${fmtDL(d.date)}${d.note?' · '+esc(d.note):''}</div></div><span class="num">− ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-dede="${i}">Edit</button><button class="btn ghost sm" data-dedx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No deductions.</div>'}
@@ -878,6 +881,8 @@ function wireSharePdf(btnId,makeHtml,name,title){
 
 /* ================= ALLOWANCES (separate from salary) ================= */
 const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
+const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Damage / loss','Other fine'];
+function fineLinesFor(sid,month){const out=[];for(const f of (D.fine||[]).filter(f=>f.sid===sid)){const n=Math.max(1,+f.months||1),amt=+f.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(f.from||f.date.slice(0,7),i)!==month)continue;out.push({id:f.id,date:f.date,type:f.type,reason:f.reason||'',part:n>1?(i+1)+'/'+n:'',amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
 function alwFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.month===month);}
 function backFrom(sid){if(TAB==='adv'||TAB==='alw'){closeSheet();render();}else openStaff(sid);}
@@ -943,6 +948,35 @@ function vAlw(){
   $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openAlwReceipt(b.dataset.id));
 }
 /* ---- Advances tab ---- */
+function vFine(){
+  const L=(D.fine||[]);const list=L.filter(f=>fineLinesFor(f.sid,MONTH).length||f.date.slice(0,7)===MONTH).sort((a,b)=>b.date.localeCompare(a.date));
+  const dedM=D.staff.reduce((s,st)=>s+fineLinesFor(st.id,MONTH).reduce((x,l)=>x+l.amount,0),0);
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">الغرامات · deducted from the salary</div><h2>Fines · ${esc(monthLabel(MONTH))}</h2></div>
+    <div class="toolbar"><div class="field"><label for="fMonth">Month</label><input type="month" id="fMonth" value="${MONTH}"></div><button class="btn primary" id="fNew">+ New fine</button></div></div>
+    <div class="stats"><div class="stat"><span class="eyebrow">Deducted from ${esc(monthLabel(MONTH))} salaries</span><b>${money(dedM)}</b><span class="small muted">AED</span></div></div>
+    <div class="small muted">Traffic, parking, Salik, municipality fines or damage paid by the company and taken back from the salary. They show in the Deduction column of the payroll with the reason.</div>
+    <div class="list">${list.map(f=>`<button class="item" data-id="${f.id}"><div style="min-width:0"><div class="t">${esc(nameOf(f.sid))} · ${esc(f.type)}</div><div class="s">${fmtDL(f.date)}${f.reason?' · '+esc(f.reason):''} · deducted ${+f.months>1?f.months+' months from '+monthLabel(f.from):'from '+monthLabel(f.from)+' salary'}</div></div><div class="r"><span class="money">${money(f.amount)} AED</span></div></button>`).join('')||'<div class="empty">No fines for this month. Tap + New fine.</div>'}</div>`;
+  $('#fMonth').onchange=e=>{MONTH=e.target.value||MONTH;vFine();};
+  $('#fNew').onclick=()=>openFine('',null);
+  $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openFine('',b.dataset.id));
+}
+function openFine(sid,id){
+  const o=id?(D.fine||[]).find(f=>f.id===id):null;const f=o?{...o}:{id:uid(),sid:sid||'',type:FINE_TYPES[0],amount:'',date:today(),reason:'',from:today().slice(0,7),months:1};
+  const s=staffBy(f.sid);const std=FINE_TYPES.includes(f.type);
+  sheet((o?'Edit fine':'New fine')+(s?' · '+s.name:''),`<div class="grid2">${staffPick('n-staff',f.sid)}
+      <div class="field"><label for="n-type">Type</label><select id="n-type">${FINE_TYPES.map(t=>`<option ${t===f.type||(!std&&t==='Other fine')?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label for="n-amt">Amount (AED)</label><input id="n-amt" type="number" step="0.01" value="${esc(f.amount)}"></div>
+      <div class="field"><label for="n-date">Date of the fine</label><input id="n-date" type="date" value="${esc(f.date)}"></div>
+      <div class="field"><label for="n-from">Deduct from the salary of</label><input id="n-from" type="month" value="${esc(f.from)}"></div>
+      <div class="field"><label for="n-n">Number of months</label><input id="n-n" type="number" min="1" step="1" value="${esc(f.months)}"></div></div>
+    <div class="field"><label for="n-r">Details (e.g. fine number, place, what was damaged)</label><input id="n-r" value="${std?esc(f.reason):esc(f.reason||f.type)}"></div>`,
+    `${o?'<button class="btn danger" id="nDel">Delete</button>':''}<button class="btn primary" id="nSave">Save</button>`);
+  $('#nSave').onclick=async()=>{f.sid=$('#n-staff').value;if(!f.sid)return toast('Choose the staff');const amt=+$('#n-amt').value;if(!(amt>0))return toast('Enter an amount');
+    Object.assign(f,{type:$('#n-type').value,amount:r2(amt),date:$('#n-date').value||today(),from:$('#n-from').value||today().slice(0,7),months:Math.max(1,Math.round(+$('#n-n').value||1)),reason:$('#n-r').value.trim()});
+    const locked=D.pay.filter(p=>p.sid===f.sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<f.months;i++)if(addMonth(f.from,i)===m)return true;return false;});
+    D.fine=D.fine||[];await save('fine',f);closeSheet();if(TAB==='fine')render();toast(locked.length?'Saved. Payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this fine.':'Fine saved – it will be deducted from the salary');};
+  const d=$('#nDel');if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return;}await remove('fine',f.id);closeSheet();if(TAB==='fine')render();toast('Deleted');};
+}
 function vAdv(){
   const list=D.adv.filter(a=>advLinesFor(a.sid,MONTH).some(l=>l.id===a.id)||a.date.slice(0,7)===MONTH).sort((a,b)=>b.date.localeCompare(a.date));
   const out=list.filter(a=>a.date.slice(0,7)===MONTH);
