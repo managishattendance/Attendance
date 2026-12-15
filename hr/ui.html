@@ -888,7 +888,7 @@ function wireSharePdf(btnId,makeHtml,name,title){
 
 /* ================= ALLOWANCES (separate from salary) ================= */
 const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
-const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Damage / loss','Other fine'];
+const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Visa expiry fine','Damage / loss','Other fine'];
 function fineLinesFor(sid,month){const out=[];for(const f of (D.fine||[]).filter(f=>f.sid===sid)){const n=Math.max(1,+f.months||1),amt=+f.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(f.from||f.date.slice(0,7),i)!==month)continue;out.push({id:f.id,date:f.date,type:f.type,reason:f.reason||'',part:n>1?(i+1)+'/'+n:'',amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
 function alwFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.month===month);}
@@ -976,8 +976,10 @@ function openFine(sid,id){
       <div class="field"><label for="n-date">Date of the fine</label><input id="n-date" type="date" value="${esc(f.date)}"></div>
       <div class="field"><label for="n-from">Deduct from the salary of</label><input id="n-from" type="month" value="${esc(f.from)}"></div>
       <div class="field"><label for="n-n">Number of months</label><input id="n-n" type="number" min="1" step="1" value="${esc(f.months)}"></div></div>
+    <div class="notice" id="n-visaW" ${f.type==='Visa expiry fine'?'':'hidden'}>⚠️ UAE Labour Law: visa and residency costs are paid by the company. A visa expiry (overstay) fine can be taken from the salary only if it is the employee's own fault (e.g. they did not give their passport or documents in time). If the company was late renewing, the company pays. Write the reason below.</div>
     <div class="field"><label for="n-r">Details (e.g. fine number, place, what was damaged)</label><input id="n-r" value="${std?esc(f.reason):esc(f.reason||f.type)}"></div>`,
     `${o?'<button class="btn danger" id="nDel">Delete</button>':''}<button class="btn primary" id="nSave">Save</button>`);
+  $('#n-type').onchange=e=>{$('#n-visaW').hidden=e.target.value!=='Visa expiry fine';};
   $('#nSave').onclick=async()=>{f.sid=$('#n-staff').value;if(!f.sid)return toast('Choose the staff');const amt=+$('#n-amt').value;if(!(amt>0))return toast('Enter an amount');
     Object.assign(f,{type:$('#n-type').value,amount:r2(amt),date:$('#n-date').value||today(),from:$('#n-from').value||today().slice(0,7),months:Math.max(1,Math.round(+$('#n-n').value||1)),reason:$('#n-r').value.trim()});
     const locked=D.pay.filter(p=>p.sid===f.sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<f.months;i++)if(addMonth(f.from,i)===m)return true;return false;});
