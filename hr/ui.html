@@ -965,7 +965,28 @@ function vFine(){
     <div class="list">${list.map(f=>`<button class="item" data-id="${f.id}"><div style="min-width:0"><div class="t">${esc(nameOf(f.sid))} · ${esc(f.type)}</div><div class="s">${fmtDL(f.date)}${f.reason?' · '+esc(f.reason):''} · deducted ${+f.months>1?f.months+' months from '+monthLabel(f.from):'from '+monthLabel(f.from)+' salary'}</div></div><div class="r"><span class="money">${money(f.amount)} AED</span></div></button>`).join('')||'<div class="empty">No fines for this month. Tap + New fine.</div>'}</div>`;
   $('#fMonth').onchange=e=>{MONTH=e.target.value||MONTH;vFine();};
   $('#fNew').onclick=()=>openFine('',null);
-  $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openFine('',b.dataset.id));
+  $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openFineVoucher(b.dataset.id));
+}
+function fineHTML(f){const s=staffBy(f.sid)||{name:'?'};const n=Math.max(1,+f.months||1);
+  const plan=n>1?`${n} months, from ${monthLabel(f.from)} to ${monthLabel(addMonth(f.from,n-1))} (${money(f.amount/n)} AED a month)`:monthLabel(f.from)+' salary';
+  return `<div class="slip">${slipHead('Fine payment voucher · '+esc(fmtDL(f.date)))}
+   <p style="margin:6px 0 10px">The company has paid the fine below on behalf of the employee. The amount is deducted from the employee's salary as shown.</p>
+   <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')}${s.site?' · '+esc(s.site):''}</td></tr>
+   <tr><td><b>Type of fine</b></td><td>${esc(f.type)}</td></tr><tr><td><b>Date of the fine</b></td><td>${fmtDL(f.date)}</td></tr>
+   ${f.reason?`<tr><td><b>Details</b></td><td>${esc(f.reason)}</td></tr>`:''}
+   <tr><td><b>Paid by</b></td><td>${esc(S().company||'Managish Restaurant')}</td></tr>
+   <tr><td><b>Deducted from</b></td><td>${esc(plan)}</td></tr>
+   <tr><td style="font-size:16px"><b>Amount</b></td><td class="r" style="font-size:18px"><b>${money(f.amount)} AED</b></td></tr></table>
+   <table style="margin-top:18px"><tr><td style="border:0"><b>Prepared by (Admin):</b> Lydia</td><td class="r" style="border:0">Date: ${fmtDL(today())}</td></tr></table>
+   <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;}
+function openFineVoucher(id){
+  const f=(D.fine||[]).find(x=>x.id===id);if(!f)return;const s=staffBy(f.sid)||{name:'?'};
+  sheet('Fine voucher',fineHTML(f),`<button class="btn" id="fvEdit">Edit</button><button class="btn" id="fvPdf">Save to Drive</button><button class="btn wa" id="fvShare">Send PDF</button>`,esc(s.name)+' · '+esc(f.type)+' · '+money(f.amount)+' AED');
+  $('#fvEdit').onclick=()=>openFine(f.sid,f.id);
+  wireSharePdf('fvShare',()=>fineHTML(f),`Fine ${f.date} - ${s.name}.pdf`,`Fine – ${s.name}`);
+  $('#fvPdf').onclick=async()=>{const b=$('#fvPdf');b.disabled=true;b.textContent='Creating…';
+    try{const url=await savePdf(pdfDoc(fineHTML(f)),s.name+' - Fine '+f.date,'Fines',f.date.slice(0,7));b.outerHTML=`<a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Open PDF</a>`;}
+    catch(e){b.disabled=false;b.textContent='Save to Drive';toast('PDF failed: '+(e.message||e));}};
 }
 function openFine(sid,id){
   const o=id?(D.fine||[]).find(f=>f.id===id):null;const f=o?{...o}:{id:uid(),sid:sid||'',type:FINE_TYPES[0],amount:'',date:today(),reason:'',from:today().slice(0,7),months:1};
@@ -983,7 +1004,7 @@ function openFine(sid,id){
   $('#nSave').onclick=async()=>{f.sid=$('#n-staff').value;if(!f.sid)return toast('Choose the staff');const amt=+$('#n-amt').value;if(!(amt>0))return toast('Enter an amount');
     Object.assign(f,{type:$('#n-type').value,amount:r2(amt),date:$('#n-date').value||today(),from:$('#n-from').value||today().slice(0,7),months:Math.max(1,Math.round(+$('#n-n').value||1)),reason:$('#n-r').value.trim()});
     const locked=D.pay.filter(p=>p.sid===f.sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<f.months;i++)if(addMonth(f.from,i)===m)return true;return false;});
-    D.fine=D.fine||[];await save('fine',f);closeSheet();if(TAB==='fine')render();toast(locked.length?'Saved. Payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this fine.':'Fine saved – it will be deducted from the salary');};
+    D.fine=D.fine||[];await save('fine',f);if(TAB==='fine')render();openFineVoucher(f.id);toast(locked.length?'Saved. Payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this fine.':'Fine saved – it will be deducted from the salary');};
   const d=$('#nDel');if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return;}await remove('fine',f.id);closeSheet();if(TAB==='fine')render();toast('Deleted');};
 }
 function vAdv(){
