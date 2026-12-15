@@ -1527,7 +1527,7 @@ async function openStaffApp(){
     <li>In Apps Script tap <b>+</b> › <b>Script</b>, name it <b>Staff</b>, delete what is inside, paste, then <b>Save</b>.</li>
     <li><b>Deploy › Manage deployments</b>: edit <b>Managish HR</b> › Version: <b>New version</b> › Deploy. Then do the same for the attendance deployment (<b>Untitled</b>, “Anyone”).</li>
     <li>Reopen Managish HR and come back here.</li></ol>`);return;}
-  const act=D.staff.filter(s=>s.active!==false&&!s.lastDay).sort((a,b)=>a.name.localeCompare(b.name));
+  const gone=s=>s.lastDay&&s.lastDay<today()&&!(s.joinDate&&s.joinDate>s.lastDay);const act=D.staff.filter(s=>s.active!==false&&!gone(s)).sort((a,b)=>a.name.localeCompare(b.name));
   const ch=[];for(const s of act){if(!s.appToken){s.appToken=rnd(20,'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789');ch.push(s);}if(!s.appPin){s.appPin=rnd(4,'0123456789');if(!ch.includes(s))ch.push(s);}}
   if(ch.length){try{await api('hrSaveMany',JSON.stringify(ch.map(x=>({kind:'staff',id:x.id,data:x}))));}catch(e){toast('Could not save the codes: '+(e.message||e));}}
   const depId=(String(info.url).match(/\/macros\/s\/([\w-]+)\/exec/)||[])[1]||'';
