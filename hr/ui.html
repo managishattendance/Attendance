@@ -248,7 +248,7 @@ function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if
 const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
-let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],fine:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
+let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],fine:[],notice:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
 let ATT_STAFF=[], OWNER='', SS_URL='';
 let TAB='home';
 let MONTH=defaultMonth();
@@ -287,7 +287,7 @@ async function boot(){
 /* ================= tabs ================= */
 const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
-  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new').length;
+  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded').length;
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
@@ -697,13 +697,15 @@ function openPay(sid){
     ${(c.fines||[]).length?`<div class="block"><div class="sec-h"><h3>Fines (الغرامات)</h3><span class="num">− ${money(c.fineAmt)} AED</span></div>${c.fines.map(x=>`<div class="line"><div style="min-width:0"><b>${esc(x.type)}${x.part?' · '+x.part:''}</b><div class="small muted">${fmtDL(x.date)}${x.reason?' · '+esc(x.reason):''} · change it in Fines</div></div><span class="num">− ${money(x.amount)}</span><span></span></div>`).join('')}</div>`:''}
     ${(c.alwDed||[]).length?`<div class="block"><div class="sec-h"><h3>Allowances deducted from salary</h3><span class="num">− ${money(c.alwDedAmt)} AED</span></div>${c.alwDed.map(x=>`<div class="line"><div style="min-width:0"><b>${esc(x.type)}</b><div class="small muted">Given ${fmtDL(x.date)}${x.note?' · '+esc(x.note):''} · change it in Allowances</div></div><span class="num">− ${money(x.amount)}</span><span></span></div>`).join('')}</div>`:''}
     <div class="block"><div class="sec-h"><h3>Deductions</h3><span class="num">− ${money(c.dedSum)} AED</span></div>
-      ${p.deds.map((d,i)=>`<div class="line"><div style="min-width:0"><b>${esc(d.name)}</b><div class="small muted">${fmtDL(d.date)}${d.note?' · '+esc(d.note):''}</div></div><span class="num">− ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-dede="${i}">Edit</button><button class="btn ghost sm" data-dedx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No deductions.</div>'}
+      ${p.deds.map((d,i)=>`<div class="line"><div style="min-width:0"><b>${esc(d.name)}</b><div class="small muted">${fmtDL(d.date)}${d.note?' · '+esc(d.note):''}${d.decision==='admin'?' · <b>Administration decision</b>'+(d.policyAmount!=null?' (policy: '+money(d.policyAmount)+' AED)':''):''}${d.noticeId?((D.req||[]).some(r=>r.type==='ackded'&&r.sid===p.sid&&r.data&&r.data.id===d.noticeId)?' · <span style="color:var(--ok)">📱 seen by staff ✓</span>':' · 📱 sent to staff app'):''}</div></div><span class="num">− ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-dede="${i}">Edit</button><button class="btn ghost sm" data-dedx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No deductions.</div>'}
       ${!ro?`<div class="grid2"><div class="field"><label for="dType">Type</label><select id="dType"><optgroup label="Other deductions (Talabat, etc.)">${D.dtype.filter(t=>!t.reg).map(t=>`<option value="${t.id}">${esc(typeLabel(t))}</option>`).join('')}</optgroup><optgroup label="Company internal regulations">${D.dtype.filter(t=>t.reg).map(t=>`<option value="${t.id}">${esc(typeLabel(t))}</option>`).join('')}</optgroup></select></div>
         <div class="field" id="dLvlF"><label for="dLvl">Occurrence</label><select id="dLvl">${LVL.map((l,i)=>`<option value="${i}">${l}</option>`).join('')}</select></div>
         <div class="field"><label for="dAmt">Amount (AED)</label><input id="dAmt" type="number" step="0.01"></div>
         <div class="field"><label for="dDate">Date</label><input id="dDate" type="date" value="${p.from}"></div>
-        <div class="field"><label for="dNote">Details</label><input id="dNote" placeholder="e.g. order #1234"></div></div>
+        <div class="field"><label for="dNote">Details</label><input id="dNote" placeholder="e.g. order #1234"></div>
+        <div class="field"><label for="dDec">Decision</label><select id="dDec"><option value="policy">As per the company policy</option><option value="admin">Administration decision (own amount)</option></select></div></div>
         <div class="small" id="dInfo"></div>
+        <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="dSend" checked style="width:22px;height:22px"> 📱 Send this deduction to the staff app</label>
         <button class="btn sm" id="dAdd">+ Add deduction</button>`:''}</div>
     <div class="block"><div class="sec-h"><h3>Additions (bonus, refund…)</h3><span class="num">+ ${money(c.addSum)} AED</span></div>
       ${p.adds.map((d,i)=>`<div class="line"><b>${esc(d.label)}</b><span class="num">+ ${money(d.amount)}</span>${!ro?`<span class="row-btns"><button class="btn sm" data-adde="${i}">Edit</button><button class="btn ghost sm" data-addx="${i}" aria-label="Delete">✕</button></span>`:'<span></span>'}</div>`).join('')||'<div class="small muted">No additions.</div>'}
@@ -752,8 +754,8 @@ function openPay(sid){
       for(let d=f;d<=t;d=addDays(d,1)){const off=isOff||(skip!==''&&new Date(d+'T12:00').getDay()===+skip);if(p.work.some(w=>w.date===d))continue;p.work.push(off?{date:d,h:0,off:true,site,note}:{date:d,h:r2(h),site,note});n++;
         const ai=p.abs.findIndex(a=>a.date===d);if(ai>=0){if(p.abs[ai].src==='auto')p.absIgnored=[...(p.absIgnored||[]),d];p.abs.splice(ai,1);}}
       p.work.sort((a,b)=>a.date.localeCompare(b.date));toast(n+' day(s) added');draw();};
-    sb.querySelectorAll('[data-dedx]').forEach(b=>b.onclick=()=>{keep();p.deds.splice(+b.dataset.dedx,1);draw();});
-    sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];draw();$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
+    sb.querySelectorAll('[data-dedx]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dedx,1)[0];if(d&&d.noticeId){D.notice=D.notice.filter(n=>n.id!==d.noticeId);api('hrDelete','notice',d.noticeId).catch(()=>{});}draw();});
+    sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];if(d.noticeId){D.notice=D.notice.filter(n=>n.id!==d.noticeId);api('hrDelete','notice',d.noticeId).catch(()=>{});}draw();if(d.decision&&$('#dDec'))$('#dDec').value=d.decision;$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-addx]').forEach(b=>b.onclick=()=>{keep();p.adds.splice(+b.dataset.addx,1);draw();});
     const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const pa=$('#fPayAmt'),pao=$('#fPayAmtOk');if(pao)pao.onclick=async()=>{keep();const v=+pa.value;if(!(v>=0))return toast('Enter the amount');p.payAmount=r2(v);p.payUpdated=new Date().toISOString();delete p.isNew;syncPayView(p);await save('pay',p);toast('Amount paid saved');draw();if($('#pMonth'))vPay();};
@@ -761,15 +763,20 @@ function openPay(sid){
     const dT=$('#dType'),dA=$('#dAmt');
     if(dT){const dL=$('#dLvl'),dI=$('#dInfo');
       const amtFor=(t,i)=>{if(t.mode!=='levels')return dedAmount(t,c.dayRate);const v=t.levels[i];return (!v||v==='warning'||v==='term')?0:r2(+v*c.dayRate);};
+      const dD=$('#dDec');let pol=0;
       const show=()=>{const t=D.dtype.find(x=>x.id===dT.value);if(!t)return;const lv=t.mode==='levels';$('#dLvlF').hidden=!lv;const i=+dL.value;
-        dA.value=amtFor(t,i)||(lv?0:'');
-        dI.innerHTML=(lv?`<b>Rule:</b> ${LVL.slice(0,3).map((l,k)=>l+': '+lvlText(t.levels[k])).join(' · ')}${t.levels[i]==='term'?'<div class="notice bad" style="margin-top:6px">This step is <b>termination</b> – decision by management, no amount deducted.</div>':''}${t.levels[i]==='warning'?'<div class="notice" style="margin-top:6px">Written warning – recorded with 0 AED.</div>':''}${i===3?'<div class="notice" style="margin-top:6px">Decision of the administration – enter the amount by hand.</div>':''}`:'')+(t.note?`<div class="muted">${esc(t.note)}</div>`:'');};
+        pol=amtFor(t,i)||0;if(i===3&&dD.value==='policy')dD.value='admin';if(dD.value==='policy'){dA.value=pol||(lv?0:'');dA.readOnly=lv;}else dA.readOnly=false;
+        dI.innerHTML=(lv?`<b>Rule:</b> ${LVL.slice(0,3).map((l,k)=>l+': '+lvlText(t.levels[k])).join(' · ')}${t.levels[i]==='term'?'<div class="notice bad" style="margin-top:6px">This step is <b>termination</b> – decision by management, no amount deducted.</div>':''}${t.levels[i]==='warning'?'<div class="notice" style="margin-top:6px">Written warning – recorded with 0 AED.</div>':''}${i===3?'<div class="notice" style="margin-top:6px">Decision of the administration – enter the amount by hand.</div>':''}`:'')+(t.note?`<div class="muted">${esc(t.note)}</div>`:'')
+          +`<div style="margin-top:6px"><b>Policy amount:</b> ${money(pol)} AED${lv&&t.levels[i]&&!isNaN(+t.levels[i])?' ('+lvlText(t.levels[i])+' × '+money(c.dayRate)+')':''}</div>`
+          +(t.disc!==false?`<div class="muted">UAE Labour Law: all disciplinary deductions together max 5 days' wage a month (${money(5*c.dayRate)} AED for this person) – anything above is cut automatically.</div>`:'');};
       const pick=()=>{const t=D.dtype.find(x=>x.id===dT.value);if(t&&t.mode==='levels'){const n=priorCount(p.sid,t.id,$('#dDate').value||p.from,p);let i=Math.min(n,2);while(i>0&&!t.levels[i])i--;if(n>=3)i=3;dL.value=i;}show();};
-      pick();dT.onchange=pick;dL.onchange=show;$('#dDate').onchange=pick;
+      pick();dT.onchange=pick;dL.onchange=show;dD.onchange=show;$('#dDate').onchange=pick;
       $('#dAdd').onclick=()=>{keep();const t=D.dtype.find(x=>x.id===dT.value);const amt=+dA.value;const lv=t.mode==='levels'?t.levels[+dL.value]:'';
         if(!(amt>0)&&!(lv==='warning'||lv==='term'||(t.mode==='levels'&&amt===0)))return toast('Enter an amount');
         const tag=t.mode==='levels'?(+dL.value===3?' – Decision of the administration':` – ${LVL[+dL.value]} (${lvlText(lv)})`):'';
-        p.deds.push({id:uid(),typeId:t.id,name:typeLabel(t)+tag,level:t.mode==='levels'?+dL.value:undefined,amount:r2(amt||0),date:$('#dDate').value||p.from,note:$('#dNote').value.trim()});draw();};}
+        const dec=dD.value;const dd={id:uid(),typeId:t.id,name:typeLabel(t)+tag,level:t.mode==='levels'?+dL.value:undefined,amount:r2(amt||0),date:$('#dDate').value||p.from,note:$('#dNote').value.trim(),decision:dec,policyAmount:r2(pol)};
+        if($('#dSend').checked){const nt={id:uid(),sid:p.sid,share:p.sid,type:'deduction',month:p.month,date:dd.date,title:dd.name,amount:dd.amount,policyAmount:dd.policyAmount,decision:dec,note:dd.note,created:new Date().toISOString()};dd.noticeId=nt.id;D.notice.push(nt);api('hrSave','notice',nt.id,JSON.stringify(nt)).then(()=>toast('Sent to the staff app')).catch(e=>toast('Not sent to the app: '+(e.message||e)));}
+        p.deds.push(dd);draw();};}
     const aa=$('#absAdd');if(aa)aa.onclick=()=>{keep();const d=$('#absDate').value;if(!d)return;if(p.abs.some(a=>a.date===d))return toast('Already in the list');p.abs.push({date:d,deduct:true,src:'manual',note:$('#absNote').value.trim()});p.abs.sort((a,b)=>a.date.localeCompare(b.date));draw();};
     const ad=$('#aAdd');if(ad)ad.onclick=()=>{keep();const l=$('#aLabel').value.trim(),a=+$('#aAmt').value;if(!l||!(a>0))return toast('Enter a label and amount');p.adds.push({id:uid(),label:l,amount:r2(a)});draw();};
     const on=(id,f)=>{const b=$('#'+id);if(b)b.onclick=f;};
@@ -1490,7 +1497,7 @@ function rqSum(r){const d=r.data||{};
 async function vReqs(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
   const ok=await reloadReqs();
-  const L=(D.req||[]).slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
+  const L=(D.req||[]).filter(r=>r.type!=='ackded').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
   const show=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
   const nNew=L.filter(r=>r.status==='new').length;
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">From the Managish Staff app</div><h2>Requests</h2></div><div class="row-btns"><button class="btn" id="rqRf">🔄 Refresh</button><button class="btn primary" id="rqQr">📱 Staff app & QR codes</button></div></div>
