@@ -1,0 +1,545 @@
+{
+"version": "3.1",
+"steps": {
+"A": [
+"W",
+"D1",
+"D3",
+"S7",
+"T"
+],
+"B": [
+"D3",
+"S7",
+"T",
+"T",
+"T"
+],
+"C": [
+"S7",
+"S14",
+"T",
+"T",
+"T"
+],
+"D": [
+"T",
+"T",
+"T",
+"T",
+"T"
+]
+},
+"rules": [
+{
+"id": "02.01",
+"name": "Late arrival (more than 10 minutes) without valid reason",
+"cls": "A",
+"chapter": "02"
+},
+{
+"id": "02.02",
+"name": "Failure to clock in or out accurately",
+"cls": "A",
+"chapter": "02"
+},
+{
+"id": "02.03",
+"name": "Leaving station or shift without approval",
+"cls": "B",
+"chapter": "02"
+},
+{
+"id": "02.04",
+"name": "Unauthorized absence, or failure to notify when reasonably able",
+"cls": "B",
+"chapter": "02"
+},
+{
+"id": "02.05",
+"name": "Repeated deliberate absence or abandoning a shift",
+"cls": "C",
+"chapter": "02"
+},
+{
+"id": "02.06",
+"name": "Falsifying attendance, or clocking in or out for another person",
+"cls": "D",
+"chapter": "02"
+},
+{
+"id": "02.07",
+"name": "Late return from an authorized break without valid reason",
+"cls": "A",
+"chapter": "02"
+},
+{
+"id": "02.08",
+"name": "Unauthorized shift swap",
+"cls": "B",
+"chapter": "02"
+},
+{
+"id": "03.01",
+"name": "Assigned table left dirty without justification",
+"cls": "A",
+"chapter": "03"
+},
+{
+"id": "03.02",
+"name": "Incomplete cleaning checklist or neglected station",
+"cls": "A",
+"chapter": "03"
+},
+{
+"id": "03.03",
+"name": "Dirty toilets, floors or bins left unaddressed by assigned staff",
+"cls": "B",
+"chapter": "03"
+},
+{
+"id": "03.04",
+"name": "Failure to clean equipment or food-contact surfaces safely",
+"cls": "C",
+"chapter": "03"
+},
+{
+"id": "03.05",
+"name": "Falsely signing a cleaning record",
+"cls": "C",
+"chapter": "03"
+},
+{
+"id": "03.06",
+"name": "Failure to isolate a spill or warn others",
+"cls": "B",
+"chapter": "03"
+},
+{
+"id": "03.07",
+"name": "Cleaning chemicals stored improperly",
+"cls": "C",
+"chapter": "03"
+},
+{
+"id": "04.01",
+"name": "Unclean uniform, missing hair restraint or grooming breach",
+"cls": "A",
+"chapter": "04"
+},
+{
+"id": "04.02",
+"name": "Failure to wash hands or follow hygiene controls",
+"cls": "B",
+"chapter": "04"
+},
+{
+"id": "04.03",
+"name": "Improper storage, rotation, labelling or temperature checks",
+"cls": "B",
+"chapter": "04"
+},
+{
+"id": "04.04",
+"name": "Cross-contamination or allergen procedure breach",
+"cls": "C",
+"chapter": "04"
+},
+{
+"id": "04.05",
+"name": "Knowingly using expired or unsafe ingredients",
+"cls": "D",
+"chapter": "04"
+},
+{
+"id": "04.06",
+"name": "Concealing contamination or falsifying safety records",
+"cls": "D",
+"chapter": "04"
+},
+{
+"id": "04.07",
+"name": "Failure to report relevant illness when able",
+"cls": "C",
+"chapter": "04"
+},
+{
+"id": "04.08",
+"name": "Failure to isolate suspected unsafe food",
+"cls": "C",
+"chapter": "04"
+},
+{
+"id": "04.09",
+"name": "Failure to report or log pest activity",
+"cls": "B",
+"chapter": "04"
+},
+{
+"id": "04.10",
+"name": "Eating or drinking in a food preparation or storage area (smoking is 09.02)",
+"cls": "A",
+"chapter": "04"
+},
+{
+"id": "05.01",
+"name": "Wrong table or order through avoidable negligence",
+"cls": "A",
+"chapter": "05"
+},
+{
+"id": "05.02",
+"name": "Failure to follow service or complaint procedure",
+"cls": "A",
+"chapter": "05"
+},
+{
+"id": "05.03",
+"name": "Requesting or preparing food without the required POS entry",
+"cls": "C",
+"chapter": "05"
+},
+{
+"id": "05.04",
+"name": "Unauthorized discounts, voids or complimentary items",
+"cls": "C",
+"chapter": "05"
+},
+{
+"id": "05.05",
+"name": "Rude or abusive treatment of customers",
+"cls": "B",
+"chapter": "05"
+},
+{
+"id": "05.06",
+"name": "Deliberately hiding sales or diverting payment",
+"cls": "D",
+"chapter": "05"
+},
+{
+"id": "05.07",
+"name": "Failure to verify payment before closing a bill",
+"cls": "B",
+"chapter": "05"
+},
+{
+"id": "05.08",
+"name": "Unauthorized refund or change of payment method",
+"cls": "C",
+"chapter": "05"
+},
+{
+"id": "06.01",
+"name": "Avoidable recipe or portion deviation",
+"cls": "A",
+"chapter": "06"
+},
+{
+"id": "06.02",
+"name": "Negligent packaging or missing items",
+"cls": "A",
+"chapter": "06"
+},
+{
+"id": "06.03",
+"name": "Avoidable delay not reported to the supervisor",
+"cls": "B",
+"chapter": "06"
+},
+{
+"id": "06.04",
+"name": "Unauthorized cancellation, or deliberately manipulating a delivery platform",
+"cls": "C",
+"chapter": "06"
+},
+{
+"id": "06.05",
+"name": "Ignoring allergen or critical safety instructions",
+"cls": "C",
+"chapter": "06"
+},
+{
+"id": "06.06",
+"name": "Failure to mark unavailable items promptly when instructed",
+"cls": "B",
+"chapter": "06"
+},
+{
+"id": "06.07",
+"name": "Dispatching an order without the required ticket check",
+"cls": "B",
+"chapter": "06"
+},
+{
+"id": "07.01",
+"name": "Failure to update stock or report low stock",
+"cls": "A",
+"chapter": "07"
+},
+{
+"id": "07.02",
+"name": "Avoidable stock-out caused by a missed requisition",
+"cls": "B",
+"chapter": "07"
+},
+{
+"id": "07.03",
+"name": "Unauthorized purchasing or stock transfer",
+"cls": "B",
+"chapter": "07"
+},
+{
+"id": "07.04",
+"name": "Negligent avoidable waste or misuse of supplies",
+"cls": "B",
+"chapter": "07"
+},
+{
+"id": "07.05",
+"name": "Falsifying stock counts or receiving records",
+"cls": "C",
+"chapter": "07"
+},
+{
+"id": "07.06",
+"name": "Theft or deliberate diversion of stock",
+"cls": "D",
+"chapter": "07"
+},
+{
+"id": "07.07",
+"name": "Failure to check received quantity or condition",
+"cls": "B",
+"chapter": "07"
+},
+{
+"id": "07.08",
+"name": "Failure to record supplier non-delivery or rejection",
+"cls": "A",
+"chapter": "07"
+},
+{
+"id": "08.01",
+"name": "Incomplete opening or handover checklist",
+"cls": "A",
+"chapter": "08"
+},
+{
+"id": "08.02",
+"name": "Leaving assigned closing duties incomplete",
+"cls": "B",
+"chapter": "08"
+},
+{
+"id": "08.03",
+"name": "Closing early or refusing orders without authority",
+"cls": "C",
+"chapter": "08"
+},
+{
+"id": "08.04",
+"name": "Leaving premises unsecured or critical equipment unsafe",
+"cls": "C",
+"chapter": "08"
+},
+{
+"id": "08.05",
+"name": "Falsifying opening or closing records",
+"cls": "C",
+"chapter": "08"
+},
+{
+"id": "08.06",
+"name": "Failure to hand over outstanding orders or faults",
+"cls": "B",
+"chapter": "08"
+},
+{
+"id": "09.01",
+"name": "Personal phone use that interferes with duties",
+"cls": "A",
+"chapter": "09"
+},
+{
+"id": "09.02",
+"name": "Smoking outside designated areas or times",
+"cls": "B",
+"chapter": "09"
+},
+{
+"id": "09.03",
+"name": "Disruptive personal arguments or malicious rumours",
+"cls": "B",
+"chapter": "09"
+},
+{
+"id": "09.04",
+"name": "Refusing reasonable, lawful assigned duties",
+"cls": "B",
+"chapter": "09"
+},
+{
+"id": "09.05",
+"name": "Bullying, harassment or discriminatory conduct",
+"cls": "C",
+"chapter": "09"
+},
+{
+"id": "09.06",
+"name": "Violence, serious threats or severe harassment",
+"cls": "D",
+"chapter": "09"
+},
+{
+"id": "09.07",
+"name": "Retaliation against someone who reported in good faith",
+"cls": "C",
+"chapter": "09"
+},
+{
+"id": "09.08",
+"name": "Unauthorized visitor in a restricted work area",
+"cls": "B",
+"chapter": "09"
+},
+{
+"id": "09.09",
+"name": "Working while under the influence of alcohol or drugs",
+"cls": "D",
+"chapter": "09"
+},
+{
+"id": "09.10",
+"name": "Posting workplace, colleague or customer images or information online without approval",
+"cls": "B",
+"chapter": "09"
+},
+{
+"id": "10.01",
+"name": "Failure to follow the cash reconciliation procedure",
+"cls": "B",
+"chapter": "10"
+},
+{
+"id": "10.02",
+"name": "Unauthorized staff meals or use of property",
+"cls": "B",
+"chapter": "10"
+},
+{
+"id": "10.03",
+"name": "Negligent equipment damage or unsafe operation",
+"cls": "C",
+"chapter": "10"
+},
+{
+"id": "10.04",
+"name": "Unauthorized disclosure of confidential data",
+"cls": "C",
+"chapter": "10"
+},
+{
+"id": "10.05",
+"name": "Fraud, theft, deliberate damage or falsified payment records",
+"cls": "D",
+"chapter": "10"
+},
+{
+"id": "10.06",
+"name": "Sharing or using another person’s POS credentials",
+"cls": "C",
+"chapter": "10"
+},
+{
+"id": "10.07",
+"name": "Unauthorized access to personnel or customer records",
+"cls": "C",
+"chapter": "10"
+},
+{
+"id": "11.01",
+"name": "Failure to report a non-critical equipment fault",
+"cls": "A",
+"chapter": "11"
+},
+{
+"id": "11.02",
+"name": "Failure to report an accident or serious hazard when able",
+"cls": "C",
+"chapter": "11"
+},
+{
+"id": "11.03",
+"name": "Ignoring required safety equipment or procedures",
+"cls": "C",
+"chapter": "11"
+},
+{
+"id": "11.04",
+"name": "Deliberate serious safety breach endangering others",
+"cls": "D",
+"chapter": "11"
+},
+{
+"id": "11.05",
+"name": "Obstructing an incident investigation",
+"cls": "C",
+"chapter": "11"
+},
+{
+"id": "11.06",
+"name": "Blocking emergency exits or fire equipment",
+"cls": "C",
+"chapter": "11"
+},
+{
+"id": "12.01",
+"name": "Missed routine inspection or daily report",
+"cls": "A",
+"chapter": "12"
+},
+{
+"id": "12.02",
+"name": "Failure to assign duties or communicate standards",
+"cls": "B",
+"chapter": "12"
+},
+{
+"id": "12.03",
+"name": "Failure to investigate or escalate a reported breach",
+"cls": "B",
+"chapter": "12"
+},
+{
+"id": "12.04",
+"name": "Favouritism, informal waiver or selective enforcement",
+"cls": "C",
+"chapter": "12"
+},
+{
+"id": "12.05",
+"name": "Concealing violations or falsifying management records",
+"cls": "C",
+"chapter": "12"
+},
+{
+"id": "12.06",
+"name": "Abuse of authority, serious retaliation or fraud",
+"cls": "D",
+"chapter": "12"
+},
+{
+"id": "12.07",
+"name": "Failure to arrange cover or escalate a staffing shortfall",
+"cls": "B",
+"chapter": "12"
+},
+{
+"id": "12.08",
+"name": "Imposing an unauthorized deduction or cash fine",
+"cls": "C",
+"chapter": "12"
+}
+]
+}

@@ -285,13 +285,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['hb','Handbook'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
-  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded').length;
+  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded'&&r.type!=='handbook').length;
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,hb:vHb,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -898,7 +898,7 @@ function wireSharePdf(btnId,makeHtml,name,title){
 
 /* ================= ALLOWANCES (separate from salary) ================= */
 const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
-const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Visa expiry fine','Damage / loss','Other fine'];
+const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Other government fine']; /* handbook 3.1: no cash fines for breakage / visa costs paid by the company */
 function fineLinesFor(sid,month){const out=[];for(const f of (D.fine||[]).filter(f=>f.sid===sid)){const n=Math.max(1,+f.months||1),amt=+f.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(f.from||f.date.slice(0,7),i)!==month)continue;out.push({id:f.id,date:f.date,type:f.type,reason:f.reason||'',part:n>1?(i+1)+'/'+n:'',amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
 function alwFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.month===month);}
@@ -965,6 +965,29 @@ function vAlw(){
   $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openAlwReceipt(b.dataset.id));
 }
 /* ---- Advances tab ---- */
+/* ================= EMPLOYEE HANDBOOK (published to the Staff app, signed acknowledgment) ================= */
+const HB_URL='https://managishattendance.github.io/Attendance/staff/handbook.html',HB_VER='3.1';
+const sigSvg=(d,w)=>`<svg viewBox="0 0 300 100" width="${w||180}" height="${(w||180)/3}" style="background:#fff;border-radius:6px"><path d="${esc(d||'')}" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+async function vHb(){
+  $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading…</div>';await reloadReqs();
+  const h=S().handbook||{};const pub=h.version&&h.published;
+  const act=D.staff.filter(s=>s.active!==false&&!(s.lastDay&&s.lastDay<today()&&!(s.joinDate&&s.joinDate>s.lastDay))).sort((a,b)=>a.name.localeCompare(b.name));
+  const ackOf=s=>(D.req||[]).filter(r=>r.type==='handbook'&&r.sid===s.id&&r.data&&r.data.version===h.version).sort((a,b)=>String(b.created).localeCompare(a.created))[0];
+  const done=act.filter(ackOf).length;
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Staff standards &amp; disciplinary rules</div><h2>Employee Handbook</h2></div><a class="btn" href="${HB_URL}" target="_blank" rel="noopener">📖 Open the handbook (v${HB_VER})</a></div>
+   <div class="block"><h3>${pub?'Published to the Staff app':'Not published yet'}</h3>
+    <div class="grid2"><div class="field"><label for="hbEff">Effective date (rules apply from this date)</label><input id="hbEff" type="date" value="${esc(h.effective||'')}"></div>
+     <div class="field"><label>Version</label><input value="${HB_VER}" disabled></div></div>
+    <div class="row-btns">${pub&&h.version===HB_VER?`<button class="btn" id="hbSave">Save the date</button><button class="btn danger" id="hbUn">Stop showing it</button>`:`<button class="btn primary" id="hbPub">📤 Publish to all staff</button>`}</div>
+    <div class="small muted">When published, every staff member sees “📘 New Employee Handbook – read and sign” in the app, with an automatic translation into their language. They tick “I have read and understood” and sign.</div></div>
+   ${pub?`<div class="stats"><div class="stat"><span class="eyebrow">Signed</span><b style="color:var(--ok)">${done}/${act.length}</b></div><div class="stat"><span class="eyebrow">Not signed yet</span><b style="color:var(--saffron)">${act.length-done}</b></div></div>
+   <div class="list">${act.map(s=>{const a=ackOf(s);return `<div class="item"><div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="s">${a?'Signed '+new Date(a.created).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+(a.data.lang&&a.data.lang!=='en'?' · read in '+(LANG_N[a.data.lang]||a.data.lang):''):'Not signed yet'}</div></div><div class="r">${a?(a.data.sig?sigSvg(a.data.sig,150):'')+'<span class="chip ok">✓ Read &amp; understood</span>':`<span class="chip warn">Pending</span>${s.phone?`<a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(s.phone,'Hello '+s.name+', please open the Managish Staff app and read and sign the new Employee Handbook (📘 on the Home page). Thank you – Lydia')}">Remind</a>`:''}`}</div></div>`;}).join('')}</div>`:''}`;
+  const setH=async o=>{D.settings.handbook={...(S().handbook||{}),...o};await saveSettings();};
+  const pubNotice=async(eff)=>{const n={id:'handbook-'+HB_VER,share:'all',type:'handbook',version:HB_VER,url:HB_URL,effective:eff,created:new Date().toISOString()};await api('hrSave','notice',n.id,JSON.stringify(n));};
+  const pb=$('#hbPub');if(pb)pb.onclick=async()=>{const eff=$('#hbEff').value;if(!eff)return toast('Choose the effective date first');pb.disabled=true;try{await pubNotice(eff);await setH({version:HB_VER,effective:eff,published:true,at:new Date().toISOString()});toast('Handbook sent to all staff');vHb();}catch(e){pb.disabled=false;toast('Error: '+(e.message||e));}};
+  const sv=$('#hbSave');if(sv)sv.onclick=async()=>{const eff=$('#hbEff').value;if(!eff)return toast('Choose a date');await pubNotice(eff);await setH({effective:eff});toast('Saved');};
+  const un=$('#hbUn');if(un)un.onclick=async()=>{if(!un.dataset.sure){un.dataset.sure=1;un.textContent='Tap again to stop';return;}try{await api('hrDelete','notice','handbook-'+HB_VER);}catch(e){}await setH({published:false});vHb();};
+}
 function vFine(){
   const L=(D.fine||[]);const list=L.filter(f=>fineLinesFor(f.sid,MONTH).length||f.date.slice(0,7)===MONTH).sort((a,b)=>b.date.localeCompare(a.date));
   const dedM=D.staff.reduce((s,st)=>s+fineLinesFor(st.id,MONTH).reduce((x,l)=>x+l.amount,0),0);
@@ -1485,7 +1508,7 @@ async function siteSeed(){
 }
 /* ================= REQUESTS from the Managish Staff app ================= */
 const STAFF_APP='https://managishattendance.github.io/Attendance/staff/';
-const RQ_T={paysigned:['✍️','Payslip signed'],sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
+const RQ_T={handbook:['📘','Handbook signed'],paysigned:['✍️','Payslip signed'],sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
 const RQ_ST={new:['New','warn'],colleague:['Waiting for colleague',''],approved:['Approved','ok'],rejected:['Rejected','bad'],declined:['Colleague declined','bad']};
 const LANG_N={ar:'Arabic',tl:'Tagalog',en:'English',tr:'Turkish',ne:'Nepali'};
 let RQ_F='new';
@@ -1498,7 +1521,7 @@ function rqSum(r){const d=r.data||{};
 async function vReqs(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
   const ok=await reloadReqs();
-  const L=(D.req||[]).filter(r=>r.type!=='ackded').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
+  const L=(D.req||[]).filter(r=>r.type!=='ackded'&&r.type!=='handbook').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
   const show=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
   const nNew=L.filter(r=>r.status==='new').length;
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">From the Managish Staff app</div><h2>Requests</h2></div><div class="row-btns"><button class="btn" id="rqRf">🔄 Refresh</button><button class="btn primary" id="rqQr">📱 Staff app & QR codes</button></div></div>
