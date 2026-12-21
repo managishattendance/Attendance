@@ -193,8 +193,8 @@ function dedCard(n){return `<div class="card" style="${isRead(n.id)?'':'border-c
 function wireRead(again){document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await call('req',{type:'ackded',data:{id:b.dataset.rd}});if(!r.ok)throw 0;ls.set('rd_'+b.dataset.rd,'1');B.reqs.unshift({type:'ackded',data:{id:b.dataset.rd},status:'new'});renderNav();again();}catch(e){b.disabled=false;toast(T('offline'));}});}
 function docsSoon(){const lim=addD(B.today,30);return (B.docs||[]).filter(d=>d.expiry&&d.expiry<=lim);}
 function stChip(s){const c={approved:'ok',rejected:'bad',declined:'bad',new:'warn',colleague:'warn'}[s]||'';return `<span class="chip ${c}">${T('st_'+s)}</span>`;}
-const TYPE_ICON={sched:'🗓️',swap:'🔁',adv:'💵',leave:'🌴',ot:'⏱️',msg:'✉️',problem:'⚠️',idea:'💡'};
-const typeName=k=>({sched:T('schedule'),swap:T('swap'),adv:T('adv'),leave:T('leave'),ot:T('ot'),msg:T('msg'),problem:T('problem'),idea:T('idea')}[k]||k);
+const TYPE_ICON={paysigned:'✍️',sched:'🗓️',swap:'🔁',adv:'💵',leave:'🌴',ot:'⏱️',msg:'✉️',problem:'⚠️',idea:'💡'};
+const typeName=k=>({paysigned:T('signed'),sched:T('schedule'),swap:T('swap'),adv:T('adv'),leave:T('leave'),ot:T('ot'),msg:T('msg'),problem:T('problem'),idea:T('idea')}[k]||k);
 function reqLine(r){const d=r.data||{};let s='';
   if(r.type==='adv')s=money(d.amount)+' AED';if(r.type==='leave')s=fdl(d.from)+' → '+fdl(d.to)+' ('+d.days+')';if(r.type==='swap')s=fd(d.date)+' · '+esc(d.withName);if(r.type==='ot')s=fd(d.date)+' · '+d.hours+' h';
   if(r.type==='sched')s=T('from')+' '+fd(d.from)+' · '+(d.ok?T('approve'):T('notOk'));
@@ -300,7 +300,7 @@ function signPay(p){
   cv.onpointermove=e=>{if(!dn)return;const [a,b]=pt(e);x.lineTo(a,b);x.stroke();};cv.onpointerup=()=>dn=false;
   $('#cl').onclick=()=>{x.clearRect(0,0,cv.width,cv.height);used=false;};
   $('#sv').onclick=async()=>{if(!used)return toast(T('signHere'));const o=document.createElement('canvas');o.width=360;o.height=120;const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,360,120);ox.drawImage(cv,0,0,360,120);
-    const b=$('#sv');b.disabled=true;try{const res=await call('paysign',{month:p.month,img:o.toDataURL('image/png')});if(!res.ok)throw 0;close();toast('✅ '+T('signed'));await load();}catch(e){b.disabled=false;toast(T('offline'));}};
+    const b=$('#sv');b.disabled=true;try{const res=await call('paysign',{month:p.month,img:o.toDataURL('image/png')});if(!res.ok)throw 0;try{await call('req',{type:'paysigned',data:{month:p.month,net:p.net},text:''});}catch(e){}close();toast('✅ '+T('signed'));await load();}catch(e){b.disabled=false;toast(T('offline'));}};
 }
 
 /* ---------------- ME ---------------- */

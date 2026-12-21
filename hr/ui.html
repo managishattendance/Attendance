@@ -1485,7 +1485,7 @@ async function siteSeed(){
 }
 /* ================= REQUESTS from the Managish Staff app ================= */
 const STAFF_APP='https://managishattendance.github.io/Attendance/staff/';
-const RQ_T={sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
+const RQ_T={paysigned:['✍️','Payslip signed'],sched:['🗓️','Schedule answer'],swap:['🔁','Shift swap'],adv:['💵','Advance'],leave:['🌴','Leave'],ot:['⏱️','Extra hours'],msg:['✉️','Message'],problem:['⚠️','Problem'],idea:['💡','Idea']};
 const RQ_ST={new:['New','warn'],colleague:['Waiting for colleague',''],approved:['Approved','ok'],rejected:['Rejected','bad'],declined:['Colleague declined','bad']};
 const LANG_N={ar:'Arabic',tl:'Tagalog',en:'English',tr:'Turkish',ne:'Nepali'};
 let RQ_F='new';
@@ -1493,6 +1493,7 @@ async function reloadReqs(){try{const L=JSON.parse(await api('hrReqs'));D.req=L.
 function rqSum(r){const d=r.data||{};
   if(r.type==='adv')return money(d.amount)+' AED';if(r.type==='leave')return `${fmtDL(d.from)} → ${fmtDL(d.to)} · ${d.days} day(s) · ${({annual:'Annual',unpaid:'Unpaid',emergency:'Emergency'})[d.kind]||d.kind}`;
   if(r.type==='swap')return `${fmtDL(d.date)} → ${esc(d.withName)}${d.withDate?' (works for them '+fmtD(d.withDate)+')':''} · ${d.reason==='sick'?'Sick':'Other reason'}${d.colleagueOk?' · colleague accepted':''}`;
+  if(r.type==='paysigned')return `Payslip ${monthLabel(d.month)}${d.net!=null?' · net '+money(d.net)+' AED':''} – signed in the app`;
   if(r.type==='ot')return `${fmtDL(d.date)} · ${d.hours} h`;if(r.type==='sched')return `Schedule from ${fmtDL(d.from)} · ${d.ok?'Approved':'<b>Not OK</b>'}`;if(r.type==='problem'&&d.where)return esc(d.where);return '';}
 async function vReqs(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
@@ -1511,11 +1512,12 @@ async function vReqs(){
 function openReq(id){
   const r=D.req.find(x=>x.id===id);if(!r)return;const t=RQ_T[r.type]||['',r.type];const st=RQ_ST[r.status]||[r.status,''];const s=staffBy(r.sid);
   const done=r.status==='approved'||r.status==='rejected'||r.status==='declined';
-  const effect={adv:'Approve = the advance is added in Advances (deducted from this month salary – you can change it there).',leave:'Approve = the leave is saved and taken off the leave balance in the app.',swap:'Approve = the swap is accepted. Change the two schedules in the Schedule tab.',sched:'',ot:'Approve = extra hours accepted. Add them in Payroll if they are not in the attendance.'}[r.type]||'';
+  const effect={paysigned:'Tap Approve (OK) to mark it as seen.',adv:'Approve = the advance is added in Advances (deducted from this month salary – you can change it there).',leave:'Approve = the leave is saved and taken off the leave balance in the app.',swap:'Approve = the swap is accepted. Change the two schedules in the Schedule tab.',sched:'',ot:'Approve = extra hours accepted. Add them in Payroll if they are not in the attendance.'}[r.type]||'';
   sheet(t[0]+' '+t[1],`
    <div class="kv"><span><b>${esc(r.name||nameOf(r.sid))}</b> · ${esc(r.dept||s?.dept||'')} · ${esc(r.site||s?.site||'')}</span><span class="chip ${st[1]}">${st[0]}</span></div>
    <div class="small muted">Sent ${new Date(r.created).toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}${r.urgent?' · <b style="color:var(--sumac)">URGENT</b>':''}</div>
    ${rqSum(r)?`<div class="block">${rqSum(r)}</div>`:''}
+   ${r.type==='paysigned'?(()=>{const q=D.pay.find(x=>x.id===payId(r.data.month,r.sid));return q&&q.sig&&q.sig.img?`<div class="block"><div class="small muted">Signature (${q.sig.at?new Date(q.sig.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):''})</div><img src="${q.sig.img}" alt="Signature of ${esc(r.name||'')}" style="max-width:260px;background:#fff;border-radius:8px"></div><div class="small muted">The signature is saved on the payslip and shows in the Staff signature column of the payroll Excel / PDF (make it again to include it).</div>`:'<div class="small muted">Close and reopen Managish HR to see the signature. It is saved on the payslip and shows in the Staff signature column of the payroll Excel / PDF.</div>';})():''}
    ${r.text?`<div class="block"><div>${esc(r.textEn||r.text)}</div>${r.textEn&&r.textEn!==r.text?`<div class="small muted">Original (${LANG_N[r.lang]||r.lang}): ${esc(r.text)}</div>`:''}</div>`:''}
    ${r.type==='swap'&&r.status==='colleague'?'<div class="notice">Waiting for the colleague to accept in the app.</div>':''}
    ${r.type==='leave'&&s?`<div class="small muted">${esc(s.name)}: joined ${s.joinDate?fmtDL(s.joinDate):'– (add the join date in Staff)'}</div>`:''}
