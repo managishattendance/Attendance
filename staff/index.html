@@ -293,7 +293,8 @@ function form(title,html,get){
   $('#fs').onclick=()=>{const d=get();if(d)sendReq(d,$('#fs'));};
 }
 function close(){$('#sheetRoot').innerHTML='';}
-async function sendReq(d,btn){if(btn)btn.disabled=true;try{const r=await call('req',d);if(!r.ok){if(btn)btn.disabled=false;return toast(errText(r.err));}close();toast('✅ '+T('sent'));await load();}catch(e){if(btn)btn.disabled=false;toast(T('offline'));}}
+let LAST_SENT={k:'',t:0};
+async function sendReq(d,btn){const k=JSON.stringify(d);if(k===LAST_SENT.k&&Date.now()-LAST_SENT.t<10*60e3){close();return toast('✅ '+T('sent'));}if(btn)btn.disabled=true;LAST_SENT={k,t:Date.now()};try{const r=await call('req',d);if(!r.ok){LAST_SENT.k='';if(btn)btn.disabled=false;return toast(errText(r.err));}close();toast('✅ '+T('sent'));await load();}catch(e){LAST_SENT.k='';if(btn)btn.disabled=false;toast(T('offline'));}}
 
 /* ---------------- PAY ---------------- */
 function vPay(){

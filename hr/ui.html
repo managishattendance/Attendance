@@ -898,7 +898,7 @@ function wireSharePdf(btnId,makeHtml,name,title){
 
 /* ================= ALLOWANCES (separate from salary) ================= */
 const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
-const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Other government fine']; /* handbook 3.1: no cash fines for breakage / visa costs paid by the company */
+const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Visa expiry fine (employee’s fault)','Other government fine']; /* handbook 3.1: no cash fines for breakage / visa costs paid by the company */
 function fineLinesFor(sid,month){const out=[];for(const f of (D.fine||[]).filter(f=>f.sid===sid)){const n=Math.max(1,+f.months||1),amt=+f.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(f.from||f.date.slice(0,7),i)!==month)continue;out.push({id:f.id,date:f.date,type:f.type,reason:f.reason||'',part:n>1?(i+1)+'/'+n:'',amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
 function alwFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.month===month);}
@@ -1030,11 +1030,12 @@ function openFine(sid,id){
       <div class="field"><label for="n-date">Date of the fine</label><input id="n-date" type="date" value="${esc(f.date)}"></div>
       <div class="field"><label for="n-from">Deduct from the salary of</label><input id="n-from" type="month" value="${esc(f.from)}"></div>
       <div class="field"><label for="n-n">Number of months</label><input id="n-n" type="number" min="1" step="1" value="${esc(f.months)}"></div></div>
-    <div class="notice" id="n-visaW" ${f.type==='Visa expiry fine'?'':'hidden'}>⚠️ UAE Labour Law: visa and residency costs are paid by the company. A visa expiry (overstay) fine can be taken from the salary only if it is the employee's own fault (e.g. they did not give their passport or documents in time). If the company was late renewing, the company pays. Write the reason below.</div>
+    <div class="notice" id="n-visaW" ${/^Visa expiry/.test(f.type)?'':'hidden'}>⚠️ UAE Labour Law: visa and residency costs are paid by the company. A visa expiry (overstay) fine can be taken from the salary only if it is the employee's own fault (e.g. they did not give their passport or documents in time). If the company was late renewing, the company pays. Write the reason below.</div>
     <div class="field"><label for="n-r">Details (e.g. fine number, place, what was damaged)</label><input id="n-r" value="${std?esc(f.reason):esc(f.reason||f.type)}"></div>`,
     `${o?'<button class="btn danger" id="nDel">Delete</button>':''}<button class="btn primary" id="nSave">Save</button>`);
-  $('#n-type').onchange=e=>{$('#n-visaW').hidden=e.target.value!=='Visa expiry fine';};
+  $('#n-type').onchange=e=>{$('#n-visaW').hidden=!/^Visa expiry/.test(e.target.value);};
   $('#nSave').onclick=async()=>{f.sid=$('#n-staff').value;if(!f.sid)return toast('Choose the staff');const amt=+$('#n-amt').value;if(!(amt>0))return toast('Enter an amount');
+    if(/^Visa expiry/.test($('#n-type').value)&&$('#n-r').value.trim().length<10)return toast('Write why it is the employee’s fault (e.g. passport not given on time after written request)');
     Object.assign(f,{type:$('#n-type').value,amount:r2(amt),date:$('#n-date').value||today(),from:$('#n-from').value||today().slice(0,7),months:Math.max(1,Math.round(+$('#n-n').value||1)),reason:$('#n-r').value.trim()});
     const locked=D.pay.filter(p=>p.sid===f.sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<f.months;i++)if(addMonth(f.from,i)===m)return true;return false;});
     D.fine=D.fine||[];await save('fine',f);if(TAB==='fine')render();openFineVoucher(f.id);toast(locked.length?'Saved. Payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this fine.':'Fine saved – it will be deducted from the salary');};
@@ -1522,12 +1523,14 @@ async function vReqs(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
   const ok=await reloadReqs();
   const L=(D.req||[]).filter(r=>r.type!=='ackded'&&r.type!=='handbook').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
-  const show=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
+  const show0=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
+  const dupKey=r=>r.sid+'|'+r.type+'|'+String(r.text||'').trim()+'|'+JSON.stringify(r.data||{});const seenK={},show=[];
+  for(const r of show0){const k=dupKey(r);if(seenK[k]){seenK[k].dups=(seenK[k].dups||[]);seenK[k].dups.push(r);continue;}r.dups=[];seenK[k]=r;show.push(r);}
   const nNew=L.filter(r=>r.status==='new').length;
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">From the Managish Staff app</div><h2>Requests</h2></div><div class="row-btns"><button class="btn" id="rqRf">🔄 Refresh</button><button class="btn primary" id="rqQr">📱 Staff app & QR codes</button></div></div>
    ${ok?'':'<div class="notice bad">The Staff app needs the new server code (file <b>Staff</b>) pasted once in Apps Script. Tap <b>📱 Staff app & QR codes</b> for the steps.</div>'}
    <div class="row-btns"><button class="btn sm ${RQ_F==='new'?'primary':''}" data-f="new">To do (${nNew})</button><button class="btn sm ${RQ_F==='all'?'primary':''}" data-f="all">All (${L.length})</button></div>
-   <div class="list">${show.map(r=>{const t=RQ_T[r.type]||['',''];const st=RQ_ST[r.status]||[r.status,''];const txt=r.textEn||r.text||'';return `<button class="item" data-rq="${esc(r.id)}"><div style="min-width:0"><div class="t">${t[0]} ${esc(r.name||nameOf(r.sid))} · ${t[1]}${r.urgent?' <span class="chip bad">URGENT</span>':''}</div><div class="s">${rqSum(r)}${txt?(rqSum(r)?' · ':'')+esc(txt.slice(0,110)):''}</div><div class="s">${new Date(r.created).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><span class="chip ${st[1]}">${st[0]}</span></div></button>`;}).join('')||'<div class="empty">No requests to do. 👍</div>'}</div>`;
+   <div class="list">${show.map(r=>{const t=RQ_T[r.type]||['',''];const st=RQ_ST[r.status]||[r.status,''];const txt=r.textEn||r.text||'';return `<button class="item" data-rq="${esc(r.id)}"><div style="min-width:0"><div class="t">${t[0]} ${esc(r.name||nameOf(r.sid))} · ${t[1]}${r.urgent?' <span class="chip bad">URGENT</span>':''}${r.dups&&r.dups.length?` <span class="chip">sent ${r.dups.length+1}×</span>`:''}</div><div class="s">${rqSum(r)}${txt?(rqSum(r)?' · ':'')+esc(txt.slice(0,110)):''}</div><div class="s">${new Date(r.created).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><span class="chip ${st[1]}">${st[0]}</span></div></button>`;}).join('')||'<div class="empty">No requests to do. 👍</div>'}</div>`;
   $('#rqRf').onclick=()=>vReqs();$('#rqQr').onclick=()=>openStaffApp();
   $('#main').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{RQ_F=b.dataset.f;vReqs();});
   $('#main').querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>openReq(b.dataset.rq));
@@ -1551,6 +1554,7 @@ function openReq(id){
     const note=($('#rqN')?.value||'').trim();r.note=note;r.noteLocal='';
     if(note&&r.lang&&r.lang!=='en'){try{r.noteLocal=await api('hrTranslate',note,r.lang);}catch(e){}}
     r.status=ok?'approved':'rejected';r.decidedAt=new Date().toISOString();const ch=[{kind:'req',id:r.id,data:r}];
+    for(const x of (D.req||[]))if(x!==r&&x.sid===r.sid&&x.type===r.type&&String(x.text||'').trim()===String(r.text||'').trim()&&JSON.stringify(x.data||{})===JSON.stringify(r.data||{})&&(x.status==='new'||x.status==='colleague')){x.status=r.status;x.note=r.note;x.noteLocal=r.noteLocal;x.decidedAt=r.decidedAt;x.dupOf=r.id;ch.push({kind:'req',id:x.id,data:x});}
     if(ok&&r.type==='adv'&&!r.advId){const a={id:uid(),sid:r.sid,amount:r2(r.data.amount),date:today(),reason:(r.textEn||r.text||'Requested in the Staff app').slice(0,120),from:today().slice(0,7),months:1,fromReq:r.id};D.adv.push(a);r.advId=a.id;ch.push({kind:'adv',id:a.id,data:a});}
     if(ok&&r.type==='leave'&&!r.leaveId){const l={id:uid(),sid:r.sid,from:r.data.from,to:r.data.to,days:r.data.days,kind:r.data.kind,fromReq:r.id};D.leave.push(l);r.leaveId=l.id;ch.push({kind:'leave',id:l.id,data:l});}
     try{await api('hrSaveMany',JSON.stringify(ch));toast(ok?'Approved – '+(r.name||'')+' sees it in the app':'Rejected – '+(r.name||'')+' sees it in the app');closeSheet();vReqs();}catch(e){b.disabled=false;toast('Error: '+(e.message||e));}};
