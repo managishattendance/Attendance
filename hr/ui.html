@@ -227,15 +227,16 @@ const NOTES_DED=['Good work, you can do better next month. We believe in you �
 const NOTES_WARN=['Please improve next month. We believe in you ⚠️','Be on time and respect the schedule 🙏','Next month, a fresh start. Do better 💪','We expect more commitment next month 👍'];
 function noteIdeas(hasDed,serious){return serious?[...NOTES_WARN,...NOTES_DED.slice(0,2)]:hasDed?[...NOTES_DED,...NOTES_WARN.slice(0,1),...NOTES_GOOD.slice(0,2)]:[...NOTES_GOOD,...NOTES_DED.slice(0,1)];}
 function noteSerious(p){return (p.deds||[]).filter(d=>{const t=D.dtype.find(x=>x.id===d.typeId);return t&&t.disc!==false;}).length>=3;}
-const PAYMODES=[['','Not paid yet'],['all','All amount'],['basic','Basic salary (extra hours pending)'],['extra','Extra hours (basic salary pending)'],['custom','Choose the amount paid']];
+const PAYMODES=[['','Not paid yet'],['all','All amount'],['basic','Basic salary (extra hours pending)'],['extra','Extra hours (basic salary pending)'],['custom','Partial payments (add each payment)']];
 /* payments made in HR show at once in the Staff app (kept as overrides, the Excel stays the reference) */
 function syncPayView(p){try{if(!p.rptBase)return;const c=calc(p);const pp=payParts(p,c);const paid=r2(p.payMode?pp.paid:(p.status==='final'?c.net:0));const st=p.payMode?(pp.pending>0?'Partial paid':'Paid'):(p.status==='final'?'Paid':p.status==='approved'?'Not paid yet':'Draft');
   const r=p.rpt?{...p.rpt}:{};if(Math.abs(paid-(+p.rptBase[15]||0))>0.009)r[15]=paid;else delete r[15];if(st!==p.rptBase[17])r[17]=st;else delete r[17];p.rpt=Object.keys(r).length?r:null;}catch(e){}}
+function payList(p){if(Array.isArray(p.payments))return p.payments.slice();return +p.payAmount>0?[{amount:r2(+p.payAmount),date:(p.payUpdated||new Date().toISOString()).slice(0,10)}]:[];}
 function payParts(p,c){const ex=Math.min(c.extraPay||0,Math.max(0,c.net));const ba=r2(c.net-ex);const m=p.payMode||'';
   if(m==='all')return {paid:c.net,pending:0,label:'',m};
   if(m==='basic')return {paid:ba,pending:r2(ex),label:ex>0?'Extra hours amount pending':'',m};
   if(m==='extra')return {paid:r2(ex),pending:ba,label:'Basic salary amount pending',m};
-  if(m==='custom'){const pd=r2(Math.min(Math.max(0,+p.payAmount||0),Math.max(0,c.net)));const pe=r2(c.net-pd);return {paid:pd,pending:pe,label:pe>0?'Remaining amount pending: '+money(pe)+' AED':'',m};}
+  if(m==='custom'){const pd=r2(Math.min(Math.max(0,payList(p).reduce((a,x)=>a+(+x.amount||0),0)),Math.max(0,c.net)));const pe=r2(c.net-pd);return {paid:pd,pending:pe,label:pe>0?'Remaining amount pending: '+money(pe)+' AED':'',m};}
   return {paid:0,pending:c.net,label:'',m};}
 function periodLabel(p){const a=new Date(p.from+'T12:00'),b=new Date(p.to+'T12:00');return a.getDate()+' '+a.toLocaleDateString('en-GB',{month:'long'})+' – '+b.getDate()+' '+b.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 function monthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,15).toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
@@ -722,7 +723,13 @@ function openPay(sid){
     <div class="net"><span>Net salary</span><b class="num">${money(c.net)} AED</b></div>
     ${(()=>{const pp=payParts(p,c);return `<div class="block"><div class="sec-h"><h3>Payment</h3>${pp.m&&pp.pending>0?`<span class="chip warn">Pending ${money(pp.pending)} AED</span>`:pp.m==='all'?'<span class="chip on">Fully paid</span>':''}</div>
       <div class="field"><label for="fPayMode">What was paid?</label><select id="fPayMode">${PAYMODES.map(([v,t])=>`<option value="${v}" ${(p.payMode||'')===v?'selected':''}>${t}</option>`).join('')}</select></div>
-      ${pp.m==='custom'?`<div class="field"><label for="fPayAmt">Amount paid (AED)</label><div class="row-btns"><input id="fPayAmt" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(p.payAmount??'')}" placeholder="e.g. 1000" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;min-height:44px;background:var(--surface)"><button class="btn sm primary" id="fPayAmtOk">Save amount</button></div></div>`:''}
+      ${pp.m==='custom'?(()=>{const L=payList(p);const inp='border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;min-height:44px;background:var(--surface)';return `<div class="block"><h3>Payments made</h3>
+        ${L.map((x,i)=>`<div class="line"><div><b>${i+1}${['st','nd','rd'][i]||'th'} payment</b><div class="small muted">${fmtDL(x.date)}${x.note?' · '+esc(x.note):''}</div></div><span class="num">${money(x.amount)} AED</span><button class="btn ghost sm" data-payx="${i}" aria-label="Delete payment">✕</button></div>`).join('')||'<div class="small muted">No payment yet.</div>'}
+        <div class="kv total"><span>Total paid</span><b class="num">${money(L.reduce((a,x)=>a+(+x.amount||0),0))} AED</b></div>
+        <div class="grid2"><div class="field"><label for="fPayAmt">Amount of this payment (AED)</label><input id="fPayAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="e.g. 1000" style="${inp}"></div>
+        <div class="field"><label for="fPayDate">Date</label><input id="fPayDate" type="date" value="${today()}" style="${inp}"></div>
+        <div class="field"><label for="fPayNote">Note (optional)</label><input id="fPayNote" placeholder="e.g. cash, bank" style="${inp}"></div></div>
+        <button class="btn sm primary" id="fPayAmtOk">+ Add this payment</button></div>`;})():''}
       ${pp.m?`<div class="kv"><span>Paid</span><span class="num">${money(pp.paid)} AED</span></div><div class="kv"><span>Pending</span><span class="num">${money(pp.pending)} AED</span></div>`:''}
       <div class="small muted">Amounts are shown only here. The payslip only says what is pending (e.g. "Extra hours amount pending").</div></div>`;})()}`;
     const foot=p.status==='draft'?`<button class="btn" id="bSave">Save</button><button class="btn primary" id="bAppr">Approve</button>`
@@ -758,7 +765,9 @@ function openPay(sid){
     sb.querySelectorAll('[data-dede]').forEach(b=>b.onclick=()=>{keep();const d=p.deds.splice(+b.dataset.dede,1)[0];if(d.noticeId){D.notice=D.notice.filter(n=>n.id!==d.noticeId);api('hrDelete','notice',d.noticeId).catch(()=>{});}draw();if(d.decision&&$('#dDec'))$('#dDec').value=d.decision;$('#dType').value=d.typeId;$('#dAmt').value=d.amount;$('#dDate').value=d.date;$('#dNote').value=d.note||'';$('#dAdd').textContent='Save changes';$('#dAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-adde]').forEach(b=>b.onclick=()=>{keep();const d=p.adds.splice(+b.dataset.adde,1)[0];draw();$('#aLabel').value=d.label;$('#aAmt').value=d.amount;$('#aAdd').textContent='Save';$('#aAdd').scrollIntoView({block:'center'});});
     sb.querySelectorAll('[data-addx]').forEach(b=>b.onclick=()=>{keep();p.adds.splice(+b.dataset.addx,1);draw();});
-    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const pa=$('#fPayAmt'),pao=$('#fPayAmtOk');if(pao)pao.onclick=async()=>{keep();const v=+pa.value;if(!(v>=0))return toast('Enter the amount');p.payAmount=r2(v);p.payUpdated=new Date().toISOString();delete p.isNew;syncPayView(p);await save('pay',p);toast('Amount paid saved');draw();if($('#pMonth'))vPay();};
+    const la=$('#lateApply');if(la)la.onchange=()=>{keep();draw();};const pa=$('#fPayAmt'),pao=$('#fPayAmtOk');const savePays=async(L,msg)=>{p.payments=L;p.payAmount=r2(L.reduce((a,x)=>a+(+x.amount||0),0));p.payUpdated=new Date().toISOString();delete p.isNew;syncPayView(p);await save('pay',p);toast(msg);draw();if($('#pMonth'))vPay();};
+    if(pao)pao.onclick=async()=>{keep();const v=+pa.value;if(!(v>0))return toast('Enter the amount of this payment');const L=payList(p).concat([{amount:r2(v),date:$('#fPayDate').value||today(),note:$('#fPayNote').value.trim()}]);await savePays(L,'Payment added – total paid '+money(L.reduce((a,x)=>a+x.amount,0))+' AED');};
+    sb.querySelectorAll('[data-payx]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete?';return;}const L=payList(p);L.splice(+b.dataset.payx,1);await savePays(L,'Payment deleted');});
     const pm=$('#fPayMode');if(pm)pm.onchange=async()=>{keep();p.payMode=pm.value;if(pm.value==='custom'&&p.payAmount==null)p.payAmount=0;p.payUpdated=new Date().toISOString();delete p.isNew;syncPayView(p);await save('pay',p);toast('Payment saved');draw();if($('#pMonth'))vPay();};sb.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{keep();const hd=(p.deds||[]).length>0||(p.abs||[]).some(a=>a.deduct!==false);$('#fNote').value=noteIdeas(hd,noteSerious(p))[+b.dataset.note];keep();});const fb=$('#fBrk');if(fb)fb.onchange=()=>{keep();draw();};
     const dT=$('#dType'),dA=$('#dAmt');
     if(dT){const dL=$('#dLvl'),dI=$('#dInfo');
