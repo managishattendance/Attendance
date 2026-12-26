@@ -1345,11 +1345,12 @@ function openStaff(id){
 /* ================= DOCUMENTS ================= */
 function vDocs(){
   const al=alerts();const people=[{id:COMPANY,name:'Restaurant (company documents)'},...D.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name))];
-  $('#main').innerHTML=`<div><div class="eyebrow">Staff files</div><h2>Documents</h2></div>
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Staff files</div><h2>Documents</h2></div><button class="btn primary" id="dImp">📥 Import documents (file from Claude)</button></div>
     ${al.length?`<div class="notice ${al.some(d=>d.expiry<today())?'bad':''}"><b>${al.length} document(s)</b> expired or expiring within ${S().alertDays} days.</div>`:'<div class="notice ok">All documents are up to date.</div>'}
     <div class="list">${people.map(p=>{const ds=D.doc.filter(d=>d.sid===p.id);const bad=ds.filter(d=>docState(d).c==='bad').length,warn=ds.filter(d=>docState(d).c==='warn').length;
       return `<button class="item" data-id="${p.id}"><div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="s">${ds.length} document(s)${ds.length?' · '+ds.map(d=>esc(d.type)).slice(0,4).join(', '):''}</div></div><div class="r">${bad?`<span class="chip bad">${bad} expired</span>`:''}${warn?`<span class="chip warn">${warn} soon</span>`:''}${!bad&&!warn&&ds.length?'<span class="chip ok">Up to date</span>':''}</div></button>`;}).join('')}</div>`;
   $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openFile(b.dataset.id));
+  $('#dImp').onclick=()=>openDocImport();
 }
 function openFile(sid){
   const docs=D.doc.filter(d=>d.sid===sid).sort((a,b)=>DOC_TYPES.indexOf(a.type)-DOC_TYPES.indexOf(b.type));
@@ -1387,6 +1388,37 @@ function openDoc(sid,id){
 }
 
 
+
+/* ===== Import a document package (zip with manifest.json) prepared by Claude ===== */
+function loadJsZip(){return new Promise((res,rej)=>{if(window.JSZip)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the zip reader – check the internet'));document.head.appendChild(sc);});}
+function guessStaff(person){const n=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');const cands=[person.name,...(person.match||[])].map(n).filter(Boolean);
+  for(const c of cands){const s=D.staff.find(x=>n(x.name)===c||n(x.fullName)===c);if(s)return s.id;}
+  const first=n(String(person.name).split(' ')[0]);const s=D.staff.find(x=>n(x.name)&&(first.startsWith(n(x.name))||n(x.name).startsWith(first)));return s?s.id:'';}
+function openDocImport(){
+  sheet('Import documents',`<div class="small muted">Choose the file <b>Managish_staff_documents.zip</b> that Claude prepared. Each document goes into the right staff folder in Drive, with its type and expiry date.</div>
+    <div class="field"><label for="imF">File (.zip)</label><input id="imF" type="file" accept=".zip,application/zip"></div><div id="imB"></div>`);
+  $('#imF').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#imB').innerHTML='<div class="loading" style="min-height:10vh">Reading…</div>';
+    try{await loadJsZip();const z=await JSZip.loadAsync(f);const man=JSON.parse(await z.file('manifest.json').async('string'));
+      const opts=sid=>`<option value="">– not in the list / skip –</option>`+D.staff.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.id}" ${s.id===sid?'selected':''}>${esc(s.name)}</option>`).join('');
+      $('#imB').innerHTML=`<div class="small">${man.people.length} people · ${man.people.reduce((a,p)=>a+p.docs.length,0)+(man.company||[]).length} documents. Check who is who, then tap Import.</div>
+        <div class="list">${man.people.map((p,i)=>`<div class="item"><div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="s">${p.docs.map(d=>esc(d.type)+(d.expiry?' ('+fmtDL(d.expiry)+')':'')).join(' · ')}</div></div><div class="r"><select data-pi="${i}" style="min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);max-width:170px">${opts(guessStaff(p))}</select></div></div>`).join('')}
+        ${(man.company||[]).map(d=>`<div class="item"><div><div class="t">Company</div><div class="s">${esc(d.type)}${d.expiry?' ('+fmtDL(d.expiry)+')':''}</div></div><div class="r"><span class="chip on">Company documents</span></div></div>`).join('')}</div>
+        <button class="btn primary" id="imGo">📥 Import</button><div class="small" id="imP"></div>`;
+      $('#imGo').onclick=async()=>{const b=$('#imGo');b.disabled=true;const jobs=[];
+        man.people.forEach((p,i)=>{const sid=$('#imB').querySelector(`[data-pi="${i}"]`).value;if(sid)p.docs.forEach(d=>jobs.push({sid,d,full:p.name}));});
+        (man.company||[]).forEach(d=>jobs.push({sid:COMPANY,d}));
+        let ok=0,skip=0,err=0;
+        for(const [k,j] of jobs.entries()){$('#imP').textContent=`Importing ${k+1} / ${jobs.length}…`;
+          const same=D.doc.find(x=>x.sid===j.sid&&x.type===j.d.type&&(x.expiry||'')===(j.d.expiry||'')&&x.fileId);if(same){skip++;continue;}
+          try{const b64=await z.file(j.d.file).async('base64');const fname=j.d.file.split('/').pop();
+            const up=JSON.parse(await api('hrUpload',nameOf(j.sid),j.d.type,fname,'application/pdf',b64));
+            const old=D.doc.find(x=>x.sid===j.sid&&x.type===j.d.type&&!x.fileId);
+            const rec=old||{id:uid(),sid:j.sid,type:j.d.type,number:'',issue:'',expiry:'',notes:''};
+            Object.assign(rec,{number:j.d.number||rec.number,expiry:j.d.expiry||rec.expiry,fileId:up.fileId,fileUrl:up.url,notes:rec.notes||'Imported '+fmtDL(today())+(j.full?' · '+j.full:'')});
+            await save('doc',rec);ok++;}catch(e){err++;}}
+        $('#imP').innerHTML=`<b>Done:</b> ${ok} imported${skip?', '+skip+' already there':''}${err?', <span style="color:var(--sumac)">'+err+' failed – tap Import again</span>':''}.`;b.disabled=false;b.textContent='Import again';renderTabs();};}
+    catch(err){$('#imB').innerHTML=`<div class="notice bad">${esc(err.message||err)}</div>`;}};
+}
 
 /* ===== Drive folders: one folder per kind of document, then one per month/year ===== */
 const DRIVE_FOLDERS=[['Payroll','Payroll Excel + PDF of each month (YYYY-MM)'],['Payslips','Payslips of the staff (YYYY-MM)'],['Advances','Advance receipts (YYYY-MM)'],['Allowances','Allowance vouchers (YYYY-MM)'],['Offer letters','Offer letters (by year)'],['Final settlements','Final settlements (by year)'],['Staff','Documents of each staff member (passport, visa, health card…)']];
