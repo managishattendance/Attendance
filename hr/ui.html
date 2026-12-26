@@ -154,8 +154,8 @@ function api(fn, ...args){
 /* ================= constants ================= */
 const DOC_TYPES=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Health card','Health insurance','Medical fitness','Offer letter','ILOE insurance','Food hygiene certificate','Salary card (WPS)','Handbook signed','Education certificate','Trade license','Establishment card','Final settlement','Other'];
 /* Documents every staff member must have (A to Z). Optional ones are only shown as 'nice to have'. */
-const REQ_DOCS=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Offer letter','Medical fitness','Health card','Health insurance','ILOE insurance','Food hygiene certificate','Salary card (WPS)'];
-const OPT_DOCS=['Education certificate'];
+const REQ_DOCS=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Offer letter','Medical fitness','Health card','Health insurance','ILOE insurance','Food hygiene certificate'];
+const OPT_DOCS=['Education certificate','Salary card (WPS)'];
 function missingDocs(sid){const have=new Set(D.doc.filter(d=>d.sid===sid&&docState(d).c!=='bad').map(d=>d.type));
   const hb=(D.req||[]).some(r=>r.sid===sid&&r.type==='handbook');
   return REQ_DOCS.filter(t=>!have.has(t)).concat(hb||have.has('Handbook signed')?[]:['Handbook signed']);}
