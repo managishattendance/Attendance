@@ -1414,7 +1414,7 @@ function openDocImport(){
             const up=JSON.parse(await api('hrUpload',nameOf(j.sid),j.d.type,fname,'application/pdf',b64));
             const old=D.doc.find(x=>x.sid===j.sid&&x.type===j.d.type&&!x.fileId);
             const rec=old||{id:uid(),sid:j.sid,type:j.d.type,number:'',issue:'',expiry:'',notes:''};
-            Object.assign(rec,{number:j.d.number||rec.number,expiry:j.d.expiry||rec.expiry,fileId:up.fileId,fileUrl:up.url,notes:rec.notes||'Imported '+fmtDL(today())+(j.full?' · '+j.full:'')});
+            Object.assign(rec,{number:j.d.number||rec.number,issue:j.d.issue||rec.issue,expiry:j.d.expiry||rec.expiry,fileId:up.fileId,fileUrl:up.url,notes:rec.notes||'Imported '+fmtDL(today())+(j.full?' · '+j.full:'')});
             await save('doc',rec);ok++;}catch(e){err++;}}
         $('#imP').innerHTML=`<b>Done:</b> ${ok} imported${skip?', '+skip+' already there':''}${err?', <span style="color:var(--sumac)">'+err+' failed – tap Import again</span>':''}.`;b.disabled=false;b.textContent='Import again';renderTabs();};}
     catch(err){$('#imB').innerHTML=`<div class="notice bad">${esc(err.message||err)}</div>`;}};
