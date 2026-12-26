@@ -152,13 +152,13 @@ function api(fn, ...args){
 }
 
 /* ================= constants ================= */
-const DOC_TYPES=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Health card','Health insurance','Medical fitness','Offer letter','ILOE insurance','Food hygiene certificate','Salary card (WPS)','Handbook signed','Education certificate','Trade license','Establishment card','Memorandum of Association','MOHRE establishment card','Chamber of Commerce certificate','Tenancy contract','Municipality food permit','Civil Defence certificate','Signboard permit','Food safety (GHP) certificate','Pest control contract','Grease trap / waste contract','VAT certificate (TRN)','Corporate Tax registration','Owner passport & Emirates ID','Final settlement','Other'];
+const DOC_TYPES=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Health card','Health insurance','Medical fitness','Offer letter','ILOE insurance','Food hygiene certificate','Salary card (WPS)','Handbook signed','Education certificate','Trade license','Establishment card','Memorandum of Association','MOHRE establishment card','Chamber of Commerce certificate','Tenancy contract','Municipality food permit','Civil Defence certificate','Signboard permit','Food safety (GHP) certificate','Pest control contract','Grease trap / waste contract','VAT certificate (TRN)','Corporate Tax registration','Owner passport & Emirates ID','Civil Defence maintenance contract','Workers accommodation contract','Insurance policy','Bank / WPS agreement','Other company document','Final settlement','Other'];
 /* Documents every staff member must have (A to Z). Optional ones are only shown as 'nice to have'. */
 const REQ_DOCS=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Offer letter','Medical fitness','Health card','Health insurance','ILOE insurance','Food hygiene certificate'];
 const OPT_DOCS=['Education certificate','Salary card (WPS)'];
 const COMPANY_REQ=['Trade license','Memorandum of Association','Establishment card','MOHRE establishment card','Chamber of Commerce certificate','Tenancy contract','Municipality food permit','Civil Defence certificate','Signboard permit','Food safety (GHP) certificate','Pest control contract','Grease trap / waste contract','VAT certificate (TRN)','Corporate Tax registration','Owner passport & Emirates ID'];
 function missingDocs(sid){const have=new Set(D.doc.filter(d=>d.sid===sid&&docState(d).c!=='bad').map(d=>d.type));
-  if(sid===COMPANY)return COMPANY_REQ.filter(t=>!have.has(t));
+  if(isCo(sid))return COMPANY_REQ.filter(t=>!have.has(t));
   const hb=(D.req||[]).some(r=>r.sid===sid&&r.type==='handbook');
   return REQ_DOCS.filter(t=>!have.has(t)).concat(hb||have.has('Handbook signed')?[]:['Handbook signed']);}
 const DEPTS=['Kitchen','FOH','Management','Delivery'];
@@ -251,10 +251,12 @@ function monthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(y,m
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000);}
 const S=()=>D.settings;
 const staffBy=id=>D.staff.find(s=>s.id===id);
-const nameOf=id=>id===COMPANY?'Restaurant (company documents)':(staffBy(id)?.name||'?');
+const isCo=id=>String(id||'').startsWith('__co');
+const coList=()=>{const l=(D.settings.companies||[]).slice();if(!l.some(c=>c.id===COMPANY))l.unshift({id:COMPANY,name:'Fayrooz Al Zahia Restaurant LLC SP'});return l;};
+const nameOf=id=>isCo(id)?(coList().find(c=>c.id===id)?.name||'Company'):(staffBy(id)?.name||'?');
 const waLink=(num,text)=>'https://wa.me/'+String(num||'').replace(/\D/g,'')+'?text='+encodeURIComponent(text);
 function docState(d){if(!d.expiry)return {c:'',t:'No expiry'};const t=today();if(d.expiry<t)return {c:'bad',t:'Expired '+fmtD(d.expiry)};if(d.expiry<=addDays(t,+S().alertDays||30))return {c:'warn',t:'Expires '+fmtD(d.expiry)};return {c:'ok',t:'Valid to '+fmtD(d.expiry)};}
-const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(d.sid===COMPANY||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
+const alerts=()=>D.doc.filter(d=>d.expiry&&d.expiry<=addDays(today(),+S().alertDays||30)&&(isCo(d.sid)||staffBy(d.sid)?.active!==false)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 
 /* ================= state ================= */
 let D={staff:[],dtype:[],doc:[],proc:[],pay:[],adv:[],alw:[],fine:[],notice:[],case:[],rsig:[],req:[],leave:[],settings:{...DEFAULT_SETTINGS}};
@@ -294,13 +296,13 @@ async function boot(){
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['hb','Handbook'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['hb','Handbook'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Staff documents'],['co','Company documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
-  const n=alerts().length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded'&&r.type!=='handbook').length;
-  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
+  const n=alerts().filter(d=>!isCo(d.sid)).length,nco=alerts().filter(d=>isCo(d.sid)).length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded'&&r.type!=='handbook').length;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='co'&&nco?`<span class="badge">${nco}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,hb:vHb,alw:vAlw,onb:vOnb,docs:vDocs,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,hb:vHb,alw:vAlw,onb:vOnb,docs:vDocs,co:vCo,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -1352,7 +1354,7 @@ function openStaff(id){
 
 /* ================= DOCUMENTS ================= */
 function vDocs(){
-  const al=alerts();const people=[{id:COMPANY,name:'Restaurant (company documents)'},...D.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name))];
+  const al=alerts();const people=[...D.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name))];
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Staff files</div><h2>Documents</h2></div><button class="btn primary" id="dImp">📥 Import documents (file from Claude)</button></div>
     ${al.length?`<div class="notice ${al.some(d=>d.expiry<today())?'bad':''}"><b>${al.length} document(s)</b> expired or expiring within ${S().alertDays} days.</div>`:'<div class="notice ok">All documents are up to date.</div>'}
     <div class="list">${people.map(p=>{const ds=D.doc.filter(d=>d.sid===p.id);const bad=ds.filter(d=>docState(d).c==='bad').length,warn=ds.filter(d=>docState(d).c==='warn').length;
@@ -1382,8 +1384,8 @@ function openFile(sid){
   $('.sheet-b').querySelectorAll('[data-proc]').forEach(b=>b.onclick=()=>openProc(b.dataset.proc,sid));
   $('#dFolder').onclick=async()=>{try{const url=await api('hrFolderLink',nameOf(sid),false);showLink('Google Drive folder','The private folder of '+nameOf(sid)+' in your Google Drive.',url,'Open folder');}catch(e){toast(e.message||e);}};
 }
-function openDoc(sid,id){
-  const o=id?D.doc.find(d=>d.id===id):null;const d=o?{...o}:{id:uid(),sid,type:'Passport',number:'',issue:'',expiry:'',fileId:'',fileUrl:'',notes:''};
+function openDoc(sid,id,ptype,back){
+  const o=id?D.doc.find(d=>d.id===id):null;const d=o?{...o}:{id:uid(),sid,type:ptype||'Passport',number:'',issue:'',expiry:'',fileId:'',fileUrl:'',notes:''};
   sheet((o?'Edit · ':'New document · ')+nameOf(sid),`
     <div class="grid2">
       <div class="field"><label for="d-type">Type</label><select id="d-type">${DOC_TYPES.map(t=>`<option ${t===d.type?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -1395,7 +1397,8 @@ function openDoc(sid,id){
     ${d.fileUrl?`<a href="${esc(d.fileUrl)}" target="_blank" rel="noopener" class="small">View current file</a>`:''}
     <div class="field"><label for="d-notes">Notes</label><input id="d-notes" value="${esc(d.notes)}"></div>`,
     `${o?'<button class="btn danger" id="dDel">Delete</button>':''}<button class="btn" id="dBack">Back</button><button class="btn primary" id="dSave">Save</button>`);
-  $('#dBack').onclick=()=>openFile(sid);
+  const goBack=()=>{if(back){closeSheet();back();}else openFile(sid);};
+  $('#dBack').onclick=goBack;
   $('#dSave').onclick=async()=>{const b=$('#dSave');
     Object.assign(d,{type:$('#d-type').value,number:$('#d-num').value.trim(),issue:$('#d-iss').value,expiry:$('#d-exp').value,notes:$('#d-notes').value.trim()});
     const f=$('#d-file').files[0];
@@ -1403,11 +1406,45 @@ function openDoc(sid,id){
       try{const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});
         const up=JSON.parse(await api('hrUpload',nameOf(sid),d.type,f.name,f.type,b64));if(d.fileId)api('hrTrash',d.fileId);d.fileId=up.fileId;d.fileUrl=up.url;}
       catch(e){b.disabled=false;b.textContent='Save';return toast('Upload failed: '+(e.message||e));}}
-    await save('doc',d);toast('Document saved');renderTabs();if(TAB==='docs'||TAB==='home')render();openFile(sid);};
-  const del=$('#dDel');if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again';return;}if(d.fileId)api('hrTrash',d.fileId);await remove('doc',d.id);renderTabs();render();openFile(sid);};
+    await save('doc',d);toast('Document saved');renderTabs();if(TAB==='docs'||TAB==='home'||TAB==='co')render();goBack();};
+  const del=$('#dDel');if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again';return;}if(d.fileId)api('hrTrash',d.fileId);await remove('doc',d.id);renderTabs();render();goBack();};
 }
 
 
+
+/* ===== Company documents (one file per company, by category) ===== */
+const CO_CATS=[
+ ['🏢 Company & license',[['Trade license','SEDD (Sharjah Economic Development)'],['Memorandum of Association','The company statutes (MOA), from SEDD / notary'],['Owner passport & Emirates ID','Copy of the owner / partners'],['Chamber of Commerce certificate','Sharjah Chamber of Commerce']]],
+ ['👥 Staff & visas',[['Establishment card','Immigration card of the company (ICP)'],['MOHRE establishment card','Company file at MOHRE'],['Bank / WPS agreement','Bank or exchange that pays the salaries (optional)']]],
+ ['🏠 Premises',[['Tenancy contract','Rent contract, attested by Sharjah Municipality'],['Civil Defence certificate','Fire safety certificate (Sharjah Civil Defence)'],['Civil Defence maintenance contract','Fire extinguishers / alarm maintenance company (optional)'],['Signboard permit','Shop sign permit (Municipality)']]],
+ ['🍽️ Food safety & hygiene',[['Municipality food permit','Food establishment permit (Sharjah Municipality)'],['Food safety (GHP) certificate','Sharjah Food Safety Program (SFSP)'],['Pest control contract','Approved pest control company + visit reports'],['Grease trap / waste contract','Grease trap cleaning and waste collection']]],
+ ['💰 Tax (FTA)',[['VAT certificate (TRN)','Federal Tax Authority – VAT registration'],['Corporate Tax registration','Federal Tax Authority – Corporate Tax']]],
+ ['📎 Other',[['Insurance policy','Shop / public liability insurance (optional)'],['Other company document','Anything else']]]];
+const CO_OPT=['Bank / WPS agreement','Civil Defence maintenance contract','Insurance policy','Other company document'];
+let CO_SEL=COMPANY;
+function vCo(){
+  const cos=coList();if(!cos.some(c=>c.id===CO_SEL))CO_SEL=cos[0].id;const sid=CO_SEL;
+  const ds=D.doc.filter(d=>d.sid===sid);const req=CO_CATS.flatMap(c=>c[1].map(x=>x[0])).filter(t=>!CO_OPT.includes(t));
+  const okN=req.filter(t=>ds.some(d=>d.type===t&&docState(d).c!=='bad')).length;
+  const row=([t,hint])=>{const list=ds.filter(d=>d.type===t).sort((a,b)=>(b.expiry||'').localeCompare(a.expiry||''));const d=list[0];const st=d?docState(d):null;const opt=CO_OPT.includes(t);
+    const chip=d?`<span class="chip ${st.c||'ok'}">${st.c==='bad'?'🔴 ':st.c==='warn'?'🟠 ':'✅ '}${st.t}</span>`:`<span class="chip ${opt?'':'warn'}">${opt?'Optional':'❌ Missing'}</span>`;
+    return `<div class="item"><div style="min-width:0"><div class="t">${esc(t)}</div><div class="s">${esc(hint)}${d&&d.number?' · No. '+esc(d.number):''}${list.length>1?' · '+list.length+' files':''}</div>${d&&d.fileUrl?`<a class="small" href="${esc(d.fileUrl)}" target="_blank" rel="noopener">Open file</a>`:''}</div><div class="r">${chip}<button class="btn sm" data-co="${esc(t)}" data-id="${d?d.id:''}">${d?'Edit':'+ Add'}</button></div></div>`;};
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Company files</div><h2>Company documents</h2></div><button class="btn" id="coFolder">Google Drive folder</button></div>
+    <div class="row-btns">${cos.map(c=>`<button class="btn sm ${c.id===sid?'primary':''}" data-cs="${c.id}">${esc(c.name)}</button>`).join('')}<button class="btn sm" id="coAdd">+ Add company</button>${sid!==COMPANY?'<button class="btn sm" id="coRen">Rename</button>':'<button class="btn sm" id="coRen">Rename</button>'}</div>
+    <div class="notice ${okN===req.length?'ok':''}"><b>${esc(nameOf(sid))}</b>: ${okN} / ${req.length} required documents${okN===req.length?' – complete ✅':''}.</div>
+    ${CO_CATS.map(([cat,items])=>`<div><h3 style="margin:6px 2px 8px">${cat}</h3><div class="list">${items.map(row).join('')}</div></div>`).join('')}
+    ${ds.filter(d=>!CO_CATS.some(c=>c[1].some(x=>x[0]===d.type))).length?`<div><h3 style="margin:6px 2px 8px">Other files</h3><div class="list">${ds.filter(d=>!CO_CATS.some(c=>c[1].some(x=>x[0]===d.type))).map(d=>row([d.type,''])).join('')}</div></div>`:''}`;
+  $('#main').querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{CO_SEL=b.dataset.cs;vCo();});
+  $('#main').querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>openDoc(sid,b.dataset.id||null,b.dataset.co,()=>{TAB='co';render();}));
+  $('#coFolder').onclick=async()=>{try{const url=await api('hrFolderLink',nameOf(sid),false);showLink('Google Drive folder','The private folder of '+nameOf(sid)+' in your Google Drive.',url,'Open folder');}catch(e){toast(e.message||e);}};
+  $('#coAdd').onclick=()=>coName(null);$('#coRen').onclick=()=>coName(sid);
+}
+function coName(id){const cur=id?nameOf(id):'';
+  sheet(id?'Rename company':'Add a company',`<div class="small muted">Write the legal name as on the trade license (e.g. Fayrooz Rest LLC SP, Gofer Express).</div><div class="field"><label for="coN">Company name</label><input id="coN" value="${esc(cur)}"></div>`,'<button class="btn" id="coX">Cancel</button><button class="btn primary" id="coS">Save</button>');
+  $('#coX').onclick=closeSheet;
+  $('#coS').onclick=async()=>{const n=$('#coN').value.trim();if(!n)return toast('Write the name');const l=coList();
+    if(id){const c=l.find(x=>x.id===id);c.name=n;}else{const c={id:'__co_'+uid(),name:n};l.push(c);CO_SEL=c.id;}
+    D.settings.companies=l;await saveSettings();closeSheet();render();};}
 
 /* ===== Import a document package (zip with manifest.json) prepared by Claude ===== */
 function loadJsZip(){return new Promise((res,rej)=>{if(window.JSZip)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the zip reader – check the internet'));document.head.appendChild(sc);});}
