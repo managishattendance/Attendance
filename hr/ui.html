@@ -1363,8 +1363,19 @@ function openFile(sid){
   sheet(nameOf(sid),`
     <div class="list">${docs.map(d=>{const st=docState(d);return `<div class="item"><div style="min-width:0"><div class="t">${esc(d.type)}</div><div class="s">${d.number?'No. '+esc(d.number)+' · ':''}${d.issue?'issued '+fmtD(d.issue)+' · ':''}${d.fileUrl?`<a href="${esc(d.fileUrl)}" target="_blank" rel="noopener">Open file</a>`:'no file'}</div></div><div class="r"><span class="chip ${st.c}">${st.t}</span><span class="row-btns"><button class="btn sm" data-ed="${d.id}">Edit</button>${DOC_PROC[d.type]&&st.c!=='ok'?`<button class="btn sm" data-proc="${DOC_PROC[d.type]}">Renew</button>`:''}</span></div></div>`;}).join('')||'<div class="empty">No documents yet.</div>'}</div>
     ${sid!==COMPANY?(()=>{const m=missingDocs(sid);return m.length?`<div class="notice"><b>Missing (${m.length}):</b> ${m.map(esc).join(' · ')}<div class="small muted">Expired documents count as missing. 'Handbook signed' comes from the staff app.</div></div>`:'<div class="notice ok">✅ File complete – all required documents are here.</div>';})():''}
-    <div class="row-btns"><button class="btn primary" id="dNew">+ Add a document</button><button class="btn" id="dFolder">Google Drive folder</button></div>`);
+    <div class="row-btns"><button class="btn primary" id="dNew">+ Add a document</button><button class="btn" id="dFolder">Google Drive folder</button>${docs.length?'<button class="btn" id="dMove">↪ Wrong person? Move documents</button>':''}</div>`);
   $('#dNew').onclick=()=>openDoc(sid,null);
+  const mv=$('#dMove');if(mv)mv.onclick=()=>{
+    sheet('Move documents · '+nameOf(sid),`<div class="small muted">Choose the documents that belong to someone else, then the right person.</div>
+      <div class="list">${docs.map(d=>`<label class="item" style="cursor:pointer"><div><div class="t">${esc(d.type)}</div><div class="s">${d.expiry?fmtD(d.expiry):''} ${esc(d.notes||'')}</div></div><div class="r"><input type="checkbox" data-mv="${d.id}" checked style="width:22px;height:22px"></div></label>`).join('')}</div>
+      <div class="field"><label for="mvTo">Move to</label><select id="mvTo"><option value="">– choose –</option>${D.staff.filter(x=>x.id!==sid).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>`,
+      '<button class="btn" id="mvBack">Back</button><button class="btn primary" id="mvGo">Move</button>');
+    $('#mvBack').onclick=()=>openFile(sid);
+    $('#mvGo').onclick=async()=>{const to=$('#mvTo').value;if(!to)return toast('Choose the person');const ids=[...$('.sheet-b').querySelectorAll('[data-mv]:checked')].map(c=>c.dataset.mv);if(!ids.length)return toast('Choose at least one document');
+      const b=$('#mvGo');b.disabled=true;b.textContent='Moving…';
+      for(const id of ids){const d=D.doc.find(x=>x.id===id);if(!d)continue;const dup=D.doc.find(x=>x.sid===to&&x.type===d.type&&(x.expiry||'')===(d.expiry||'')&&x.fileId);
+        if(dup){await remove('doc',d.id);}else{d.sid=to;await save('doc',d);}}
+      toast(ids.length+' document(s) moved to '+nameOf(to));renderTabs();render();openFile(to);};};
   $('.sheet-b').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openDoc(sid,b.dataset.ed));
   $('.sheet-b').querySelectorAll('[data-proc]').forEach(b=>b.onclick=()=>openProc(b.dataset.proc,sid));
   $('#dFolder').onclick=async()=>{try{const url=await api('hrFolderLink',nameOf(sid),false);showLink('Google Drive folder','The private folder of '+nameOf(sid)+' in your Google Drive.',url,'Open folder');}catch(e){toast(e.message||e);}};
