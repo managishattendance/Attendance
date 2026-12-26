@@ -152,11 +152,13 @@ function api(fn, ...args){
 }
 
 /* ================= constants ================= */
-const DOC_TYPES=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Health card','Health insurance','Medical fitness','Offer letter','ILOE insurance','Food hygiene certificate','Salary card (WPS)','Handbook signed','Education certificate','Trade license','Establishment card','Final settlement','Other'];
+const DOC_TYPES=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Health card','Health insurance','Medical fitness','Offer letter','ILOE insurance','Food hygiene certificate','Salary card (WPS)','Handbook signed','Education certificate','Trade license','Establishment card','Memorandum of Association','MOHRE establishment card','Chamber of Commerce certificate','Tenancy contract','Municipality food permit','Civil Defence certificate','Signboard permit','Food safety (GHP) certificate','Pest control contract','Grease trap / waste contract','VAT certificate (TRN)','Corporate Tax registration','Owner passport & Emirates ID','Final settlement','Other'];
 /* Documents every staff member must have (A to Z). Optional ones are only shown as 'nice to have'. */
 const REQ_DOCS=['Photo','Passport','Visa','Emirates ID','Labour card / Work permit','Labour contract','Offer letter','Medical fitness','Health card','Health insurance','ILOE insurance','Food hygiene certificate'];
 const OPT_DOCS=['Education certificate','Salary card (WPS)'];
+const COMPANY_REQ=['Trade license','Memorandum of Association','Establishment card','MOHRE establishment card','Chamber of Commerce certificate','Tenancy contract','Municipality food permit','Civil Defence certificate','Signboard permit','Food safety (GHP) certificate','Pest control contract','Grease trap / waste contract','VAT certificate (TRN)','Corporate Tax registration','Owner passport & Emirates ID'];
 function missingDocs(sid){const have=new Set(D.doc.filter(d=>d.sid===sid&&docState(d).c!=='bad').map(d=>d.type));
+  if(sid===COMPANY)return COMPANY_REQ.filter(t=>!have.has(t));
   const hb=(D.req||[]).some(r=>r.sid===sid&&r.type==='handbook');
   return REQ_DOCS.filter(t=>!have.has(t)).concat(hb||have.has('Handbook signed')?[]:['Handbook signed']);}
 const DEPTS=['Kitchen','FOH','Management','Delivery'];
@@ -1354,7 +1356,7 @@ function vDocs(){
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Staff files</div><h2>Documents</h2></div><button class="btn primary" id="dImp">📥 Import documents (file from Claude)</button></div>
     ${al.length?`<div class="notice ${al.some(d=>d.expiry<today())?'bad':''}"><b>${al.length} document(s)</b> expired or expiring within ${S().alertDays} days.</div>`:'<div class="notice ok">All documents are up to date.</div>'}
     <div class="list">${people.map(p=>{const ds=D.doc.filter(d=>d.sid===p.id);const bad=ds.filter(d=>docState(d).c==='bad').length,warn=ds.filter(d=>docState(d).c==='warn').length;
-      return `<button class="item" data-id="${p.id}"><div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="s">${ds.length} document(s)${ds.length?' · '+ds.map(d=>esc(d.type)).slice(0,4).join(', '):''}</div></div><div class="r">${bad?`<span class="chip bad">${bad} expired</span>`:''}${warn?`<span class="chip warn">${warn} soon</span>`:''}${p.id!==COMPANY&&missingDocs(p.id).length?`<span class="chip warn">${missingDocs(p.id).length} missing</span>`:''}${!bad&&!warn&&ds.length&&(p.id===COMPANY||!missingDocs(p.id).length)?'<span class="chip ok">Complete</span>':''}</div></button>`;}).join('')}</div>`;
+      return `<button class="item" data-id="${p.id}"><div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="s">${ds.length} document(s)${ds.length?' · '+ds.map(d=>esc(d.type)).slice(0,4).join(', '):''}</div></div><div class="r">${bad?`<span class="chip bad">${bad} expired</span>`:''}${warn?`<span class="chip warn">${warn} soon</span>`:''}${missingDocs(p.id).length?`<span class="chip warn">${missingDocs(p.id).length} missing</span>`:''}${!bad&&!warn&&ds.length&&!missingDocs(p.id).length?'<span class="chip ok">Complete</span>':''}</div></button>`;}).join('')}</div>`;
   $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openFile(b.dataset.id));
   $('#dImp').onclick=()=>openDocImport();
 }
@@ -1362,7 +1364,7 @@ function openFile(sid){
   const docs=D.doc.filter(d=>d.sid===sid).sort((a,b)=>DOC_TYPES.indexOf(a.type)-DOC_TYPES.indexOf(b.type));
   sheet(nameOf(sid),`
     <div class="list">${docs.map(d=>{const st=docState(d);return `<div class="item"><div style="min-width:0"><div class="t">${esc(d.type)}</div><div class="s">${d.number?'No. '+esc(d.number)+' · ':''}${d.issue?'issued '+fmtD(d.issue)+' · ':''}${d.fileUrl?`<a href="${esc(d.fileUrl)}" target="_blank" rel="noopener">Open file</a>`:'no file'}</div></div><div class="r"><span class="chip ${st.c}">${st.t}</span><span class="row-btns"><button class="btn sm" data-ed="${d.id}">Edit</button>${DOC_PROC[d.type]&&st.c!=='ok'?`<button class="btn sm" data-proc="${DOC_PROC[d.type]}">Renew</button>`:''}</span></div></div>`;}).join('')||'<div class="empty">No documents yet.</div>'}</div>
-    ${sid!==COMPANY?(()=>{const m=missingDocs(sid);return m.length?`<div class="notice"><b>Missing (${m.length}):</b> ${m.map(esc).join(' · ')}<div class="small muted">Expired documents count as missing. 'Handbook signed' comes from the staff app.</div></div>`:'<div class="notice ok">✅ File complete – all required documents are here.</div>';})():''}
+    ${(()=>{const m=missingDocs(sid);return m.length?`<div class="notice"><b>Missing (${m.length}):</b> ${m.map(esc).join(' · ')}<div class="small muted">Expired documents count as missing. 'Handbook signed' comes from the staff app.</div></div>`:'<div class="notice ok">✅ File complete – all required documents are here.</div>';})()}
     <div class="row-btns"><button class="btn primary" id="dNew">+ Add a document</button><button class="btn" id="dFolder">Google Drive folder</button>${docs.length?'<button class="btn" id="dMove">↪ Wrong person? Move documents</button>':''}</div>`);
   $('#dNew').onclick=()=>openDoc(sid,null);
   const mv=$('#dMove');if(mv)mv.onclick=()=>{
