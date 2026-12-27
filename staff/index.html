@@ -151,7 +151,7 @@ async function call(op,data){
   const u=ls.get('u'),t=ls.get('t');const base=u+(u.includes('?')?'&':'?')+'a=st&op='+op+'&t='+encodeURIComponent(t)+'&pin='+encodeURIComponent(PIN||'');
   let url=base;const j=data?JSON.stringify(data):'';
   if(j&&j.length>1500){const k=Math.random().toString(36).slice(2,10);const parts=j.match(/[\s\S]{1,1500}/g);
-    for(let i=0;i<parts.length;i++){const r=await fetch(u+(u.includes('?')?'&':'?')+'a=st&op=chunk&t='+encodeURIComponent(t)+'&k='+k+'&i='+i+'&c='+encodeURIComponent(parts[i]));if(!r.ok)throw new Error('offline');}
+    for(let i=0;i<parts.length;i++){const cu=u+(u.includes('?')?'&':'?')+'a=st&op=chunk&t='+encodeURIComponent(t)+'&k='+k+'&i='+i+'&c='+encodeURIComponent(parts[i]);let r=null;for(let a=0;a<3&&!(r&&r.ok);a++){try{r=await fetch(cu,{cache:'no-store'});}catch(e){r=null;await new Promise(z=>setTimeout(z,800));}}if(!r||!r.ok)throw new Error('offline');}
     url+='&ck='+k+'&n='+parts.length;}
   else if(j)url+='&d='+encodeURIComponent(j);
   const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('offline');return r.json();
@@ -205,9 +205,11 @@ function wireHb(again){const cv=$('#hbCv');if(!cv)return;const r=cv.getBoundingC
   cv.onpointermove=e=>{if(!dn)return;const p=pt(e);cur.push(p);x.lineTo(p[0],p[1]);x.stroke();};cv.onpointerup=()=>dn=false;
   $('#hbCl').onclick=()=>{x.clearRect(0,0,cv.width,cv.height);strokes=[];};
   $('#hbGo').onclick=async()=>{if(!$('#hbOk').checked||!strokes.length)return toast(T('hbTick'));const W=r.width,Hh=r.height,sx=300/W,sy=100/Hh;
-    let d='';for(const st of strokes){let last=null;st.forEach((p,i)=>{const q=[Math.round(p[0]*sx),Math.round(p[1]*sy)];if(last&&Math.abs(q[0]-last[0])+Math.abs(q[1]-last[1])<2)return;d+=(i?'L':'M')+q[0]+' '+q[1];last=q;});}
-    if(d.length>5000)d=d.slice(0,5000);const h=hbNotice();const b=$('#hbGo');b.disabled=true;
-    try{const res=await call('req',{type:'handbook',data:{version:h.version,sig:d,lang:LANG},text:''});if(!res.ok)throw 0;toast('✅ '+T('hbDone'));await load();}catch(e){b.disabled=false;toast(T('offline'));}};}
+    const mk=tol=>{let d='';for(const st of strokes){let last=null;st.forEach((p,i)=>{const q=[Math.round(p[0]*sx),Math.round(p[1]*sy)];if(last&&i<st.length-1&&Math.abs(q[0]-last[0])+Math.abs(q[1]-last[1])<tol)return;d+=(last?'L':'M')+q[0]+' '+q[1];last=q;});}return d;};
+    let tol=2,d=mk(tol);while(d.length>2800&&tol<12){tol++;d=mk(tol);}if(d.length>2800){const k=d.lastIndexOf('M',2800);d=d.slice(0,k>0?k:2800);}
+    const h=hbNotice();const b=$('#hbGo');b.disabled=true;b.textContent='…';
+    let err='';for(let a=0;a<2;a++){try{const res=await call('req',{type:'handbook',data:{version:h.version,sig:d,lang:LANG},text:''});if(res.ok){toast('✅ '+T('hbDone'));await load();return;}err=res.err||'?';if(['pin','link','locked','paused'].includes(err))break;}catch(e){err='net';}await new Promise(r=>setTimeout(r,1500));}
+    b.disabled=false;b.textContent=T('hbSign');toast(T('offline')+' ('+err+')');};}
 function docsSoon(){const lim=addD(B.today,30);return (B.docs||[]).filter(d=>d.expiry&&d.expiry<=lim);}
 function stChip(s){const c={approved:'ok',rejected:'bad',declined:'bad',new:'warn',colleague:'warn'}[s]||'';return `<span class="chip ${c}">${T('st_'+s)}</span>`;}
 const TYPE_ICON={paysigned:'✍️',sched:'🗓️',swap:'🔁',adv:'💵',leave:'🌴',ot:'⏱️',msg:'✉️',problem:'⚠️',idea:'💡'};
