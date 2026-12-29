@@ -315,6 +315,8 @@ const attFor=sid=>{const s=staffBy(sid);return s&&s.attId?ATT.rows.filter(r=>r.s
 
 /* ================= payroll maths ================= */
 function payId(m,sid){return m+'|'+sid;}
+/* not in the payroll of a month that ends before the join date */
+function inPayMonth(s,m){m=m||MONTH;const j=s&&s.joinDate||'';return !(j&&j>monthRange(m).to);}
 function getPay(sid){
   let p=D.pay.find(x=>x.id===payId(MONTH,sid));
   if(!p){const s=staffBy(sid);const {from,to}=monthRange(MONTH);
@@ -379,7 +381,7 @@ const STATUS={draft:['Draft','warn'],approved:['Approved','on'],final:['Paid','o
 /* ================= HOME ================= */
 function vHome(){
   const act=D.staff.filter(s=>s.active!==false);
-  const actP=act.filter(s=>!s.noPayroll);const pays=actP.map(s=>D.pay.find(p=>p.id===payId(MONTH,s.id)));
+  const actP=act.filter(s=>!s.noPayroll&&inPayMonth(s));const pays=actP.map(s=>D.pay.find(p=>p.id===payId(MONTH,s.id)));
   const nFinal=pays.filter(p=>p?.status==='final').length,nAppr=pays.filter(p=>p?.status==='approved').length;
   const al=alerts();const exp=al.filter(d=>d.expiry<today()).length;
   const noSalary=act.filter(s=>!(+s.basic>0)).length;
@@ -410,7 +412,7 @@ async function vPay(){
   $('#pMonth').onchange=e=>{MONTH=e.target.value||MONTH;vPay();};
   $('#pReload').onclick=async()=>{await loadAtt(true);vPay();toast('Attendance reloaded');};
   await loadAtt();
-  const list=D.staff.filter(s=>!s.noPayroll&&(s.active!==false||D.pay.some(p=>p.id===payId(MONTH,s.id)))).sort((a,b)=>(a.site||'').localeCompare(b.site||'')||a.name.localeCompare(b.name));
+  const list=D.staff.filter(s=>!s.noPayroll&&inPayMonth(s)&&(s.active!==false||D.pay.some(p=>p.id===payId(MONTH,s.id)))).sort((a,b)=>(a.site||'').localeCompare(b.site||'')||a.name.localeCompare(b.name));
   const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
   const nAppr=items.filter(x=>x.p.status==='approved').length;
   const tot=items.reduce((a,x)=>a+x.c.net,0);const totAl=D.alw.filter(a=>a.month===MONTH).reduce((a,x)=>a+(+x.amount||0),0);
@@ -599,7 +601,7 @@ async function importReport(opts={}){
   const H=V[hi];const col=t=>H.findIndex(h=>String(h).trim().toLowerCase().startsWith(t));
   const ix={site:col('site'),visa:col('visa'),status:col('status'),paid:col('paid ('),method:col('payment method'),reason:col('reason')};
   const num=v=>{const t=String(v);const x=parseFloat(t.replace(/[^0-9.\-]/g,''));return isNaN(x)?0:(/\(/.test(t)?-Math.abs(x):x);};
-  const list=D.staff.filter(s=>!s.noPayroll);const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
+  const list=D.staff.filter(s=>!s.noPayroll&&inPayMonth(s));const items=list.map(s=>{const p=getPay(s.id);return {s,p,c:calc(p)};});
   const autoRows=payrollReportRows(items.map(x=>({...x,p:{...x.p,rpt:null}})));
   const chS=[],chP=[];let n=0;
   for(let r=hi+1;r<V.length;r++){const row=V[r];const name=String(row[1]||'').trim();if(!name||name==='TOTAL')continue;
@@ -992,7 +994,7 @@ async function vRcv(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading…</div>';
   await reloadReqs();
   try{const res=JSON.parse(await api('hrLoad'));const fresh=res.items.filter(it=>it.kind==='pay').map(it=>it.data);for(const q of fresh){const i=D.pay.findIndex(x=>x.id===q.id);if(i>=0){if(q.sig)D.pay[i].sig=q.sig;}else D.pay.push(q);}}catch(e){}
-  const rows=D.pay.filter(p=>p.month===MONTH&&staffBy(p.sid)).map(p=>{const c=calc(p);const pp=payParts(p,c);const full=(p.payMode?pp.pending<=0.009:p.status==='final')&&c.net>0;
+  const rows=D.pay.filter(p=>p.month===MONTH&&staffBy(p.sid)&&inPayMonth(staffBy(p.sid),p.month)).map(p=>{const c=calc(p);const pp=payParts(p,c);const full=(p.payMode?pp.pending<=0.009:p.status==='final')&&c.net>0;
     const st=p.sig&&p.sig.img?'signed':full?'wait':(p.payMode&&pp.paid>0)?'part':'unpaid';return {p,s:staffBy(p.sid),c,pp,st};}).sort((a,b)=>a.s.name.localeCompare(b.s.name));
   const cnt=k=>rows.filter(r=>r.st===k).length;
   const chip={signed:'<span class="chip ok">✍️ Signed</span>',wait:'<span class="chip warn">💵 Fully paid – waiting for signature</span>',part:'<span class="chip">⏳ Partly paid</span>',unpaid:'<span class="chip">Not paid yet</span>'};
