@@ -918,7 +918,10 @@ function wireSharePdf(btnId,makeHtml,name,title){
 }
 
 /* ================= ALLOWANCES (separate from salary) ================= */
-const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Other allowance'];
+const ALW_TYPES=['Transport allowance','Food allowance','Housing allowance','Phone allowance','Living allowance (food, transport & accommodation)','Other allowance'];
+/* allowance given in parts: a.parts=[{amount,date,note}] */
+const alwPaid=a=>a.parts&&a.parts.length?r2(a.parts.reduce((t,x)=>t+(+x.amount||0),0)):(+a.amount||0);
+const alwPend=a=>Math.max(0,r2((+a.amount||0)-alwPaid(a)));
 const FINE_TYPES=['Traffic fine','Parking fine','Salik / toll','Municipality fine','Visa expiry fine (employee’s fault)','Other government fine']; /* handbook 3.1: no cash fines for breakage / visa costs paid by the company */
 function fineLinesFor(sid,month){const out=[];for(const f of (D.fine||[]).filter(f=>f.sid===sid)){const n=Math.max(1,+f.months||1),amt=+f.amount||0,part=r2(amt/n);for(let i=0;i<n;i++){if(addMonth(f.from||f.date.slice(0,7),i)!==month)continue;out.push({id:f.id,date:f.date,type:f.type,reason:f.reason||'',part:n>1?(i+1)+'/'+n:'',amount:i<n-1?part:r2(amt-part*(n-1))});}}return out;}
 function alwDedFor(sid,month){return D.alw.filter(a=>a.sid===sid&&a.deduct&&(a.dedMonth||a.month)===month);}
@@ -930,8 +933,9 @@ function alwHTML(a){const s=staffBy(a.sid)||{name:'?'};
    <table><tr><td><b>Employee</b></td><td>${esc(s.name)}</td></tr><tr><td><b>Position</b></td><td>${esc(s.position||'')}${s.site?' · '+esc(s.site):''}</td></tr>
    <tr><td><b>Allowance</b></td><td>${esc(a.type)}</td></tr><tr><td><b>For the month of</b></td><td>${esc(monthLabel(a.month))}</td></tr>
    <tr><td><b>Date given</b></td><td>${fmtDL(a.date)}</td></tr>${a.note?`<tr><td><b>Note</b></td><td>${esc(a.note)}</td></tr>`:''}
-   <tr><td style="font-size:16px"><b>Amount</b></td><td class="r" style="font-size:18px"><b>${money(a.amount)} AED</b></td></tr></table>
-   ${sigBlock(s,a.sig,'I confirm I received my '+a.type.toLowerCase()+' of '+money(a.amount)+' AED for '+monthLabel(a.month)+'.')}
+   <tr><td style="font-size:16px"><b>Amount</b></td><td class="r" style="font-size:18px"><b>${money(a.amount)} AED</b></td></tr>
+   ${a.parts&&a.parts.length?a.parts.map((x,i)=>`<tr><td>${i+1}${['st','nd','rd'][i]||'th'} payment · ${fmtDL(x.date)}${x.note?' · '+esc(x.note):''}</td><td class="r">${money(x.amount)} AED</td></tr>`).join('')+`<tr><td><b>Total given</b></td><td class="r"><b>${money(alwPaid(a))} AED</b></td></tr><tr><td><b>Still to give</b></td><td class="r"><b>${money(alwPend(a))} AED</b></td></tr>`:''}</table>
+   ${sigBlock(s,a.sig,'I confirm I received '+(a.parts&&a.parts.length&&alwPend(a)>0?money(alwPaid(a))+' AED of my '+a.type.toLowerCase()+' of '+money(a.amount)+' AED':'my '+a.type.toLowerCase()+' of '+money(a.amount)+' AED')+' for '+monthLabel(a.month)+'.')}
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;}
 function openAlw(sid,id,presetType){
   const o=id?D.alw.find(a=>a.id===id):null;const a=o?{...o}:{id:uid(),sid:sid||'',type:presetType||ALW_TYPES[0],amount:'',date:today(),month:MONTH||today().slice(0,7),note:''};const s=staffBy(a.sid);
@@ -946,6 +950,13 @@ function openAlw(sid,id,presetType){
       <div class="field"><label for="w-date">Date given</label><input id="w-date" type="date" value="${esc(a.date)}"></div>
     </div>
     <div class="field"><label for="w-note">Note (optional)</label><input id="w-note" value="${esc(a.note)}"></div>
+    <div class="block"><label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="w-parts" ${a.parts&&a.parts.length?'checked':''} style="width:22px;height:22px"> Given in parts (choose the amount of each payment)</label>
+      <div id="w-partsF" ${a.parts&&a.parts.length?'':'hidden'}><div id="w-pl"></div>
+        <div class="grid2"><div class="field"><label for="w-pa">Amount of this payment (AED)</label><input id="w-pa" type="number" step="0.01" min="0" placeholder="e.g. 400"></div>
+        <div class="field"><label for="w-pd">Date</label><input id="w-pd" type="date" value="${today()}"></div>
+        <div class="field"><label for="w-pn">Note (optional)</label><input id="w-pn" placeholder="e.g. cash"></div></div>
+        <button class="btn sm primary" id="w-padd" type="button">+ Add this payment</button></div>
+      <div class="small muted">Example: allowance 1,000 AED, you give 400 now → add 400. The rest (600) shows as “still to give”. Add the next payment later.</div></div>
     <div class="block"><label class="small" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="w-ded" ${a.deduct?'checked':''} style="width:22px;height:22px"> Deduct this amount from the salary</label>
       <div class="field" id="w-dedF" ${a.deduct?'':'hidden'}><label for="w-dedM">Deduct from the salary of</label><input id="w-dedM" type="month" value="${esc(a.dedMonth||a.month)}"></div>
       <div class="small muted">Ticked: the amount is given now, then taken back from the salary (it shows in the Deduction column of the payroll with the reason).</div></div>
@@ -953,10 +964,20 @@ function openAlw(sid,id,presetType){
     `${o?'<button class="btn danger" id="wDel">Delete</button>':''}<button class="btn primary" id="wSave">Save</button>`);
   $('#w-type').onchange=e=>{$('#w-ownF').hidden=e.target.value!=='Other allowance';};
   $('#w-ded').onchange=e=>{$('#w-dedF').hidden=!e.target.checked;};
+  let parts=(a.parts||[]).map(x=>({...x}));
+  const drawP=()=>{const tot=+$('#w-amt').value||0,paid=r2(parts.reduce((t,x)=>t+(+x.amount||0),0));
+    $('#w-pl').innerHTML=parts.map((x,i)=>`<div class="line"><div><b>${i+1}${['st','nd','rd'][i]||'th'} payment</b><div class="small muted">${fmtDL(x.date)}${x.note?' · '+esc(x.note):''}</div></div><span class="num">${money(x.amount)} AED</span><button class="btn ghost sm" type="button" data-wpx="${i}" aria-label="Delete payment">✕</button></div>`).join('')+
+      `<div class="kv"><span>Given</span><b class="num">${money(paid)} AED</b></div><div class="kv"><span>Still to give</span><b class="num">${money(Math.max(0,tot-paid))} AED</b></div>`;
+    $('#w-pl').querySelectorAll('[data-wpx]').forEach(b=>b.onclick=()=>{parts.splice(+b.dataset.wpx,1);drawP();});};
+  drawP();$('#w-amt').oninput=drawP;
+  $('#w-parts').onchange=e=>{$('#w-partsF').hidden=!e.target.checked;};
+  $('#w-padd').onclick=()=>{const v=+$('#w-pa').value;if(!(v>0))return toast('Enter the amount');const tot=+$('#w-amt').value||0;const paid=parts.reduce((t,x)=>t+(+x.amount||0),0);if(tot&&paid+v>tot+0.001)return toast('More than the allowance amount');
+    parts.push({amount:r2(v),date:$('#w-pd').value||today(),note:$('#w-pn').value.trim()});$('#w-pa').value='';$('#w-pn').value='';drawP();};
   $('#wSave').onclick=async()=>{const ws=$('#w-staff');if(ws)a.sid=ws.value;if(!a.sid)return toast('Choose the staff');const amt=+$('#w-amt').value;if(!(amt>0))return toast('Enter an amount');
     const ty=$('#w-type').value==='Other allowance'?($('#w-own').value.trim()||'Other allowance'):$('#w-type').value;
     Object.assign(a,{type:ty,amount:r2(amt),month:$('#w-month').value||today().slice(0,7),date:$('#w-date').value||today(),note:$('#w-note').value.trim(),deduct:$('#w-ded').checked});a.dedMonth=a.deduct?($('#w-dedM').value||a.month):'';
-    if(o&&o.sig&&(o.type!==a.type||o.amount!==a.amount||o.month!==a.month||o.date!==a.date||o.note!==a.note||o.sid!==a.sid))delete a.sig;
+    if($('#w-parts').checked){a.parts=parts;}else delete a.parts;
+    if(o&&o.sig&&(o.type!==a.type||o.amount!==a.amount||o.month!==a.month||o.date!==a.date||o.note!==a.note||o.sid!==a.sid||JSON.stringify(o.parts||[])!==JSON.stringify(a.parts||[])))delete a.sig;
     await save('alw',a);toast('Allowance saved');if(TAB==='alw')render();openAlwReceipt(a.id);};
   const d=$('#wDel');if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return;}await remove('alw',a.id);toast('Deleted');backFrom(a.sid);};
 }
@@ -977,9 +998,11 @@ function vAlw(){
   $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Paid separately from the salary</div><h2>Allowances · ${esc(monthLabel(MONTH))}</h2></div>
     <div class="toolbar"><div class="field"><label for="wMonth">Month</label><input type="month" id="wMonth" value="${MONTH}"></div><button class="btn primary" id="wNew">+ New allowance</button></div></div>
     <div class="stats"><div class="stat"><span class="eyebrow">Total this month</span><b>${money(all.reduce((s,a)=>s+(+a.amount||0),0))}</b><span class="small muted">AED · ${all.length} voucher(s)</span></div>
+      <div class="stat"><span class="eyebrow">Given</span><b style="color:var(--ok)">${money(all.reduce((s,a)=>s+alwPaid(a),0))}</b><span class="small muted">AED</span></div>
+      <div class="stat"><span class="eyebrow">Still to give</span><b style="color:var(--saffron)">${money(all.reduce((s,a)=>s+alwPend(a),0))}</b><span class="small muted">AED</span></div>
       ${types.map(t=>`<div class="stat"><span class="eyebrow">${esc(t)}</span><b>${money(all.filter(a=>a.type===t).reduce((s,a)=>s+(+a.amount||0),0))}</b><span class="small muted">${all.filter(a=>a.type===t&&a.sig).length}/${all.filter(a=>a.type===t).length} signed</span></div>`).join('')}</div>
     <div class="row-btns">${['All','Transport allowance','Food allowance','Housing allowance','Phone allowance','Other'].map(t=>`<button class="btn sm ${t===f?'primary':''}" data-f="${t}">${t==='All'?'All':t.replace(' allowance','')}</button>`).join('')}</div>
-    <div class="list">${list.map(a=>`<button class="item" data-id="${a.id}"><div style="min-width:0"><div class="t">${esc(nameOf(a.sid))}</div><div class="s">${esc(a.type)} · given ${fmtDL(a.date)}${a.note?' · '+esc(a.note):''}</div></div><div class="r"><span class="money">${money(a.amount)} AED</span>${a.sig?'<span class="chip ok">✍ Signed</span>':'<span class="chip warn">Not signed</span>'}</div></button>`).join('')||'<div class="empty">No allowances for this month. Tap + New allowance.</div>'}</div>`;
+    <div class="list">${list.map(a=>`<button class="item" data-id="${a.id}"><div style="min-width:0"><div class="t">${esc(nameOf(a.sid))}</div><div class="s">${esc(a.type)} · given ${fmtDL(a.date)}${a.note?' · '+esc(a.note):''}</div></div><div class="r"><span class="money">${money(a.amount)} AED</span>${a.parts&&a.parts.length?(alwPend(a)>0?`<span class="chip warn">Given ${money(alwPaid(a))} · still ${money(alwPend(a))}</span>`:'<span class="chip ok">Fully given</span>'):''}${a.sig?'<span class="chip ok">✍ Signed</span>':'<span class="chip warn">Not signed</span>'}</div></button>`).join('')||'<div class="empty">No allowances for this month. Tap + New allowance.</div>'}</div>`;
   $('#wMonth').onchange=e=>{MONTH=e.target.value||MONTH;vAlw();};
   $('#wNew').onclick=()=>openAlw('',null,f!=='All'&&f!=='Other'?f:undefined);
   $('#main').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{vAlw.f=b.dataset.f;vAlw();});
@@ -1089,7 +1112,7 @@ function vAdv(){
     <div class="toolbar"><div class="field"><label for="vMonth">Month</label><input type="month" id="vMonth" value="${MONTH}"></div><button class="btn primary" id="vNew">+ New advance</button></div></div>
     <div class="stats"><div class="stat"><span class="eyebrow">Given this month</span><b>${money(out.reduce((s,a)=>s+(+a.amount||0),0))}</b><span class="small muted">AED · ${out.length} advance(s)</span></div>
       <div class="stat"><span class="eyebrow">Deducted from ${esc(monthLabel(MONTH))} salaries</span><b>${money(D.staff.reduce((s,st)=>s+advLinesFor(st.id,MONTH).reduce((x,l)=>x+l.amount,0),0))}</b><span class="small muted">AED</span></div></div>
-    <div class="list">${list.map(a=>`<button class="item" data-id="${a.id}"><div style="min-width:0"><div class="t">${esc(nameOf(a.sid))}</div><div class="s">Given ${fmtDL(a.date)}${a.reason?' · '+esc(a.reason):''} · deducted ${advPlan(a)}</div></div><div class="r"><span class="money">${money(a.amount)} AED</span>${a.sig?'<span class="chip ok">✍ Signed</span>':'<span class="chip warn">Not signed</span>'}</div></button>`).join('')||'<div class="empty">No advances for this month. Tap + New advance.</div>'}</div>`;
+    <div class="list">${list.map(a=>`<button class="item" data-id="${a.id}"><div style="min-width:0"><div class="t">${esc(nameOf(a.sid))}</div><div class="s">Given ${fmtDL(a.date)}${a.reason?' · '+esc(a.reason):''} · deducted ${advPlan(a)}</div></div><div class="r"><span class="money">${money(a.amount)} AED</span>${a.parts&&a.parts.length?(alwPend(a)>0?`<span class="chip warn">Given ${money(alwPaid(a))} · still ${money(alwPend(a))}</span>`:'<span class="chip ok">Fully given</span>'):''}${a.sig?'<span class="chip ok">✍ Signed</span>':'<span class="chip warn">Not signed</span>'}</div></button>`).join('')||'<div class="empty">No advances for this month. Tap + New advance.</div>'}</div>`;
   $('#vMonth').onchange=e=>{MONTH=e.target.value||MONTH;vAdv();};
   $('#vNew').onclick=()=>openAdv('',null);
   $('#main').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openAdvReceipt(b.dataset.id));
