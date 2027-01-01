@@ -1171,6 +1171,8 @@ function openAdv(sid,id){
   $('#a-date').onchange=e=>{if(!o)$('#a-from').value=String(e.target.value).slice(0,7);};
   $('#aSave').onclick=async()=>{const as=$('#a-staff');if(as){a.sid=as.value;sid=a.sid;}if(!a.sid)return toast('Choose the staff');const amt=+$('#a-amt').value;if(!(amt>0))return toast('Enter an amount');
     Object.assign(a,{amount:r2(amt),date:$('#a-date').value||today(),from:$('#a-from').value||($('#a-date').value||today()).slice(0,7),months:Math.max(1,Math.round(+$('#a-n').value||1)),reason:$('#a-reason').value.trim()});
+    {const gm=a.date.slice(0,7),sv=$('#aSave');const far=a.from>addMonth(gm,2)||a.from<addMonth(gm,-2);
+     if(far&&!sv.dataset.sure){sv.dataset.sure=1;sv.textContent='Save anyway';toast('Check the year: deduct from '+monthLabel(a.from)+' but given '+monthLabel(gm)+'. Tap again to save.');return;}}
     if(o&&o.sig&&(o.amount!==a.amount||o.date!==a.date||o.from!==a.from||o.months!==a.months||o.reason!==a.reason))delete a.sig;
     const locked=D.pay.filter(p=>p.sid===sid&&p.status!=='draft').map(p=>p.month).filter(m=>{for(let i=0;i<a.months;i++)if(addMonth(a.from,i)===m)return true;return false;});
     await save('adv',a);if(TAB==='adv')render();toast(locked.length?'Saved. Note: payroll for '+locked.map(monthLabel).join(', ')+' is already approved – reopen it to include this advance.':'Advance saved');openAdvReceipt(a.id);};
