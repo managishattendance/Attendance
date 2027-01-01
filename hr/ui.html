@@ -1616,9 +1616,10 @@ function sgLetter(n,ack){const s=staffBy(n.sid)||{};const body=esc(String(n.text
   const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to open the letter');
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(n.title)} – ${esc(s.name||'')}</title><style>body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;max-width:720px;margin:40px auto;padding:0 24px;color:#111}h1{font-size:15pt}.m{color:#555;font-size:10.5pt}.sig{margin-top:28px}@media print{button{display:none}}</style></head><body>
    <button onclick="print()" style="float:right;padding:8px 14px">Print / Save PDF</button><div class="m">Date: ${fmtDL(n.date)}</div><h1>${esc(n.title)}</h1><p>${body}</p>
-   <div class="sig"><div><b>Employee:</b> ${esc(s.name||'')}${s.position?' – '+esc(s.position):''}</div>
-   <div><b>Signature:</b> ${ack?sigSvg(ack.data.sig,240):'<i>not signed yet</i>'}</div>
-   <div><b>Signed on:</b> ${ack?new Date(ack.created).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' (Managish Staff app)':'–'}</div></div>
+   <div class="sig"><div><b>Employee:</b> ${esc(s.fullName||s.name||'')}${s.position?' – '+esc(s.position):''}</div>
+   <div style="display:flex;align-items:center;gap:40px;flex-wrap:wrap;margin-top:10px"><div style="display:flex;align-items:center;gap:10px"><b>Signature:</b> ${ack?sigSvg(ack.data.sig,220):'<i>not signed yet</i>'}</div>
+   <div><b>Date:</b> ${ack?new Date(ack.created).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'____________'}</div></div>
+   ${ack?`<div class="m">Signed in the Managish Staff app on ${new Date(ack.created).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div>`:''}</div>
    <div class="sig"><b>Approved by the company:</b> ____________________ &nbsp; Date: ____________</div></body></html>`);w.document.close();}
 async function vSgn(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading…</div>';await reloadReqs();
