@@ -291,18 +291,18 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
-  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(lastDaySeed).then(noPaySeed);
+  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(lastDaySeed).then(noPaySeed).then(alwReqSeed);
   renderTabs();render();
 }
 
 /* ================= tabs ================= */
-const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['hb','Handbook'],['rcv','Salary received'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Staff documents'],['co','Company documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
+const TABS=[['home','Home'],['req','Requests'],['pay','Payroll'],['staff','Staff'],['sched','Schedule'],['hol','Holidays'],['adv','Advances'],['fine','Fines'],['hb','Handbook'],['rcv','Salary received'],['sgn','To sign'],['alw','Allowances'],['onb','On/Offboarding'],['docs','Staff documents'],['co','Company documents'],['proc','Procedures'],['drive','Drive'],['set','Settings']];
 function renderTabs(){
-  const nrc=(D.req||[]).filter(r=>r.type==='paysigned'&&r.status==='new').length,n=alerts().filter(d=>!isCo(d.sid)).length,nco=alerts().filter(d=>isCo(d.sid)).length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded'&&r.type!=='handbook').length;
-  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='co'&&nco?`<span class="badge">${nco}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}${k==='rcv'&&nrc?`<span class="badge">${nrc}</span>`:''}</button>`).join('');
+  const nsg=(D.req||[]).filter(r=>r.type==='signdoc'&&r.status==='new').length,nrc=(D.req||[]).filter(r=>r.type==='paysigned'&&r.status==='new').length,n=alerts().filter(d=>!isCo(d.sid)).length,nco=alerts().filter(d=>isCo(d.sid)).length,nr=(D.req||[]).filter(r=>r.status==='new'&&r.type!=='ackded'&&r.type!=='handbook'&&r.type!=='signdoc').length;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${TAB===k}">${l}${k==='docs'&&n?`<span class="badge">${n}</span>`:''}${k==='co'&&nco?`<span class="badge">${nco}</span>`:''}${k==='req'&&nr?`<span class="badge">${nr}</span>`:''}${k==='rcv'&&nrc?`<span class="badge">${nrc}</span>`:''}${k==='sgn'&&nsg?`<span class="badge">${nsg}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderTabs();render();window.scrollTo(0,0);});
 }
-function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,hb:vHb,rcv:vRcv,alw:vAlw,onb:vOnb,docs:vDocs,co:vCo,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
+function render(){({req:vReqs,home:vHome,pay:vPay,staff:vStaff,sched:vSched,hol:vHol,adv:vAdv,fine:vFine,hb:vHb,rcv:vRcv,sgn:vSgn,alw:vAlw,onb:vOnb,docs:vDocs,co:vCo,proc:vProc,drive:vDrive,set:vSet})[TAB]();}
 
 /* ================= attendance ================= */
 async function loadAtt(force){
@@ -1590,6 +1590,62 @@ function openSched(id){
 const VISA_SEED=[[/dil+o?u?sh?a|delusha/i,'Managish'],[/\bindra\b/i,'Managish'],[/mary\s*jane|\bmj\b/i,'Managish'],[/\bangie\b|angeline/i,'Managish'],[/sab+ir/i,'Gofer'],[/\bleah?\b|\baya\b/i,'Managish'],
  [/har+i?a?et+e?|harr?iet/i,'Fayrooz'],[/\bkat(y|rina)\b|cathy/i,'Fayrooz'],[/gandouz|gendouz/i,'Fayrooz'],[/fel[ie]z|filiz|\bfely\b|elisabeth|elizabeth/i,'Fayrooz'],[/\brose\b/i,'Fayrooz'],[/bian[ck]a/i,'Fayrooz'],
  [/herian/i,'Fayrooz'],[/re[iy]c[ey]?y?|reisi|\bracy\b/i,'Fayrooz'],[/kr[iy]st[iy]ne?/i,'Fayrooz'],[/\bems\b|emirlyn|\bms\b/i,'Fayrooz'],[/d[eé]sir[eé]e?/i,'Fayrooz']];
+/* ===== Documents to sign in the Staff app (letters, agreements) ===== */
+const ALW_TITLE='Request – Monthly allowance of AED 1,000 instead of food, transportation and accommodation';
+const ALW_TEXT=`To: The Management
+
+I, {name}, would like to make the following request.
+
+I understand that the company provides me with food, transportation and accommodation.
+
+I have chosen to live on my own, and I do not wish to benefit from the company's food, transportation and accommodation.
+
+Instead, I kindly request a fixed monthly allowance of AED 1,000.00 (one thousand dirhams), paid with my salary every month.
+
+I understand and accept that this AED 1,000.00 replaces my food allowance, my transportation and my accommodation, and that I will not ask the company for food, transportation or accommodation while I receive this allowance.
+
+I make this request by my own free choice.`;
+function sgGroups(){const g={};for(const n of D.notice||[]){if(n.type!=='sign')continue;const k=n.group||n.id;(g[k]=g[k]||{id:k,title:n.title,text:n.text,date:n.date,items:[]}).items.push(n);}return Object.values(g).sort((a,b)=>String(b.date).localeCompare(a.date));}
+async function sgSend(title,text,sids){const group='sg'+uid();const date=today();for(const sid of sids){await save('notice',{id:'sign-'+uid(),type:'sign',group,share:sid,sid,title,text,date,created:new Date().toISOString()});}return group;}
+async function alwReqSeed(){if(D.settings.alwReqSeed1)return;
+  const want=[/krist/i,/herian/i,/bianca/i,/^rose$/i,/reyc/i];const sids=[];
+  for(const re of want){const s=D.staff.find(x=>x.active!==false&&re.test(String(x.name||'').trim()));if(s&&!sids.includes(s.id))sids.push(s.id);}
+  if(!sids.length)return;try{await sgSend(ALW_TITLE,ALW_TEXT,sids);}catch(e){return;}
+  D.settings.alwReqSeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}renderTabs();}
+function sgLetter(n,ack){const s=staffBy(n.sid)||{};const body=esc(String(n.text||'').replace(/\{name\}/g,s.name||'')).replace(/\n/g,'<br>');
+  const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to open the letter');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(n.title)} – ${esc(s.name||'')}</title><style>body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;max-width:720px;margin:40px auto;padding:0 24px;color:#111}h1{font-size:15pt}.m{color:#555;font-size:10.5pt}.sig{margin-top:28px}@media print{button{display:none}}</style></head><body>
+   <button onclick="print()" style="float:right;padding:8px 14px">Print / Save PDF</button><div class="m">Date: ${fmtDL(n.date)}</div><h1>${esc(n.title)}</h1><p>${body}</p>
+   <div class="sig"><div><b>Employee:</b> ${esc(s.name||'')}${s.position?' – '+esc(s.position):''}</div>
+   <div><b>Signature:</b> ${ack?sigSvg(ack.data.sig,240):'<i>not signed yet</i>'}</div>
+   <div><b>Signed on:</b> ${ack?new Date(ack.created).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' (Managish Staff app)':'–'}</div></div>
+   <div class="sig"><b>Approved by the company:</b> ____________________ &nbsp; Date: ____________</div></body></html>`);w.document.close();}
+async function vSgn(){
+  $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading…</div>';await reloadReqs();
+  const ackOf=n=>(D.req||[]).filter(r=>r.type==='signdoc'&&r.sid===n.sid&&r.data&&r.data.id===n.id).sort((a,b)=>String(b.created).localeCompare(a.created))[0];
+  const G=sgGroups();
+  $('#main').innerHTML=`<div class="sec-h"><div><div class="eyebrow">Staff app</div><h2>Documents to sign</h2></div><button class="btn primary" id="sgNew">+ New document to sign</button></div>
+   <div class="small muted">A letter or agreement appears in the staff member’s app. They read it, tick “I agree” and sign with their finger. Their signature arrives here.</div>
+   ${G.map(g=>{const done=g.items.filter(ackOf).length;return `<div class="block"><div class="sec-h"><div style="min-width:0"><h3>${esc(g.title)}</h3><div class="small muted">Sent ${fmtDL(g.date)} · ${done}/${g.items.length} signed</div></div><button class="btn sm danger" data-sgdel="${esc(g.id)}">Stop / delete</button></div>
+     <details><summary class="small">Read the text</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(g.text)}</div></details>
+     <div class="list">${g.items.map(n=>{const a=ackOf(n);const st=staffBy(n.sid);return `<div class="item"><div style="min-width:0"><div class="t">${esc(st?st.name:'?')}</div><div class="s">${a?'Signed '+new Date(a.created).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Waiting for signature'}</div>${a?sigSvg(a.data.sig,150):''}</div>
+       <div class="r">${a?'<span class="chip ok">✍️ Signed</span>':'<span class="chip warn">⏳ Not signed</span>'}<button class="btn sm" data-sglet="${esc(n.id)}">📄 Letter</button></div></div>`;}).join('')}</div></div>`;}).join('')||'<div class="empty">Nothing sent yet.</div>'}`;
+  $('#main').querySelectorAll('[data-sglet]').forEach(b=>b.onclick=()=>{const n=D.notice.find(x=>x.id===b.dataset.sglet);sgLetter(n,ackOf(n));});
+  $('#main').querySelectorAll('[data-sgdel]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Tap again';return;}
+    for(const n of (D.notice||[]).filter(x=>x.type==='sign'&&(x.group||x.id)===b.dataset.sgdel))await remove('notice',n.id);toast('Removed from the app');vSgn();});
+  $('#sgNew').onclick=()=>{const act=D.staff.filter(x=>x.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+    sheet('New document to sign',`<div class="field"><label for="sgT">Title</label><input id="sgT" value="${esc(ALW_TITLE)}"></div>
+      <div class="field"><label for="sgX">Text ({name} = the staff name)</label><textarea id="sgX" rows="12">${esc(ALW_TEXT)}</textarea></div>
+      <div class="field"><label>Send to</label><div class="list">${act.map(x=>`<label class="item" style="cursor:pointer"><div class="t">${esc(x.name)}</div><div class="r"><input type="checkbox" data-sgs="${x.id}" style="width:22px;height:22px"></div></label>`).join('')}</div></div>`,
+      '<button class="btn" id="sgC">Cancel</button><button class="btn primary" id="sgS">📤 Send to the app</button>');
+    $('#sgC').onclick=closeSheet;
+    $('#sgS').onclick=async()=>{const t=$('#sgT').value.trim(),x=$('#sgX').value.trim();const ids=[...document.querySelectorAll('[data-sgs]:checked')].map(c=>c.dataset.sgs);
+      if(!t||!x)return toast('Write the title and the text');if(!ids.length)return toast('Choose at least one person');
+      const b=$('#sgS');b.disabled=true;try{await sgSend(t,x,ids);toast('Sent – they see it in the app');closeSheet();vSgn();}catch(e){b.disabled=false;toast(e.message||e);}};};
+  const nw=(D.req||[]).filter(r=>r.type==='signdoc'&&r.status==='new');
+  if(nw.length){try{for(const r of nw){r.status='approved';r.decidedAt=new Date().toISOString();}await api('hrSaveMany',JSON.stringify(nw.map(r=>({kind:'req',id:r.id,data:r}))));}catch(e){}renderTabs();}
+}
+
 async function noPaySeed(){if(D.settings.noPaySeed1)return;for(const s of D.staff){if(/melissa/i.test(s.name||'')&&!s.noPayroll){s.noPayroll=true;try{await save('staff',s);}catch(e){}}}
   D.settings.noPaySeed1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}}
 async function visaSeed(){
@@ -1642,7 +1698,7 @@ function rqSum(r){const d=r.data||{};
 async function vReqs(){
   $('#main').innerHTML='<div class="loading" style="min-height:20vh">Loading requests…</div>';
   const ok=await reloadReqs();
-  const L=(D.req||[]).filter(r=>r.type!=='ackded'&&r.type!=='handbook').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
+  const L=(D.req||[]).filter(r=>r.type!=='ackded'&&r.type!=='handbook'&&r.type!=='signdoc').slice().sort((a,b)=>(b.status==='new')-(a.status==='new')||(!!b.urgent)-(!!a.urgent)||String(b.created).localeCompare(a.created));
   const show0=RQ_F==='new'?L.filter(r=>r.status==='new'||r.status==='colleague'):L;
   const dupKey=r=>r.sid+'|'+r.type+'|'+String(r.text||'').trim()+'|'+JSON.stringify(r.data||{});const seenK={},show=[];
   for(const r of show0){const k=dupKey(r);if(seenK[k]){seenK[k].dups=(seenK[k].dups||[]);seenK[k].dups.push(r);continue;}r.dups=[];seenK[k]=r;show.push(r);}
