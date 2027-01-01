@@ -832,7 +832,7 @@ function slipHTML(sid){
     <tr><td><b>Total deductions</b></td><td class="r"><b>− ${money(c.dedTotal)}</b></td></tr></table>
    <table><tr><td style="font-size:16px"><b>Net salary</b></td><td class="r" style="font-size:18px"><b>${money(c.net)} AED</b></td></tr>${payParts(p,c).label?`<tr><td colspan="2" style="color:#a3283a"><b>${payParts(p,c).label}</b></td></tr>`:''}</table>
    ${p.note?`<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>`:''}
-   ${p.status==='final'?sigBlock(s,p.sig,'I confirm I received my salary for '+monthLabel(p.month)+'.'):''}
+   ${p.status==='final'||(p.sig&&p.sig.img)?sigBlock(s,p.sig,'I confirm I received my salary for '+monthLabel(p.month)+'.'):''}
    <p style="margin:14px 0 0;color:#5d6760;font-size:11px">Generated on ${fmtDL(today())} · For any question please contact the admin.</p></div>`;
 }
 function attSummary(p,c){
