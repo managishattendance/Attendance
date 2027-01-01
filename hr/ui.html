@@ -291,7 +291,7 @@ async function boot(){
     if(!D.proc.length){D.proc=SEED_PROCS.map(x=>({...x}));D.proc.forEach(x=>seed.push({kind:'proc',id:x.id,data:x}));}
     if(seed.length)await api('hrSaveMany',JSON.stringify(seed));
   }catch(e){$('#main').innerHTML='<div class="notice bad">Could not load data: '+esc(e.message||e)+'</div>';return;}
-  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(lastDaySeed).then(noPaySeed).then(alwReqSeed);
+  holSeed();visaSeed().then(siteSeed).then(siteFix2).then(lastDaySeed).then(noPaySeed).then(alwReqSeed).then(alwReqFixRose);
   renderTabs();render();
 }
 
@@ -1633,6 +1633,13 @@ I understand and accept that this AED 1,000.00 replaces my food allowance, my tr
 I make this request by my own free choice.`;
 function sgGroups(){const g={};for(const n of D.notice||[]){if(n.type!=='sign')continue;const k=n.group||n.id;(g[k]=g[k]||{id:k,title:n.title,text:n.text,date:n.date,items:[]}).items.push(n);}return Object.values(g).sort((a,b)=>String(b.date).localeCompare(a.date));}
 async function sgSend(title,text,sids){const group='sg'+uid();const date=today();for(const sid of sids){await save('notice',{id:'sign-'+uid(),type:'sign',group,share:sid,sid,title,text,date,created:new Date().toISOString()});}return group;}
+/* the allowance letter was for Rose (Dubai), not Rose (Aljada): move it */
+async function alwReqFixRose(){if(D.settings.alwRoseFix1)return;
+  const rd=D.staff.find(x=>/^rose\s*dubai/i.test(String(x.name||'').trim()));const ra=D.staff.find(x=>/^rose$/i.test(String(x.name||'').trim()));if(!rd||!ra)return;
+  const n=(D.notice||[]).find(x=>x.type==='sign'&&x.title===ALW_TITLE&&x.sid===ra.id);if(!n)return;
+  if((D.notice||[]).some(x=>x.type==='sign'&&x.title===ALW_TITLE&&x.sid===rd.id)){try{await remove('notice',n.id);}catch(e){return;}}
+  else{n.sid=rd.id;n.share=rd.id;try{await save('notice',n);}catch(e){return;}}
+  D.settings.alwRoseFix1=new Date().toISOString();try{await api('hrSave','settings','main',JSON.stringify(D.settings));}catch(e){}renderTabs();if(TAB==='sgn')render();}
 async function alwReqSeed(){if(D.settings.alwReqSeed1)return;
   const want=[/krist/i,/herian/i,/bianca/i,/^rose$/i,/reyc/i];const sids=[];
   for(const re of want){const s=D.staff.find(x=>x.active!==false&&re.test(String(x.name||'').trim()));if(s&&!sids.includes(s.id))sids.push(s.id);}
